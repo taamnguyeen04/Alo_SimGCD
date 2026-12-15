@@ -19,6 +19,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -55,6 +56,14 @@ CONFIG_MAPPING = {
     "Prototype_Tailaware": ["--use_parts"],
     "Full_wo_Tail":        ["--use_parts", "--ablate_adaptive_capacity"] + PSEUDO_FLAGS,
     "Full":                ["--use_parts"] + PSEUDO_FLAGS,
+}
+
+# LP-FT recipes (appended AFTER CONFIG_MAPPING[config] so any config can combine with any recipe)
+RECIPES = {
+    "none": [],
+    "hw":   ["--head_warmup_epochs", "5", "--bb_ramp_epochs", "3", "--bb_lr_scale", "1.0"],
+    "m1":   ["--head_warmup_epochs", "5", "--bb_ramp_epochs", "3", "--bb_lr_scale", "0.2"],
+    "lr02": ["--head_warmup_epochs", "0", "--bb_ramp_epochs", "0", "--bb_lr_scale", "0.2"],
 }
 
 KAGGLE_INPUT = Path("/kaggle/input")
@@ -120,7 +129,15 @@ def _link(target, link):
     link.parent.mkdir(parents=True, exist_ok=True)
     if link.is_symlink() or link.exists():
         return
-    link.symlink_to(target, target_is_directory=Path(target).is_dir())
+    try:
+        link.symlink_to(target, target_is_directory=Path(target).is_dir())
+    except OSError:
+        if os.name != "nt":
+            raise
+        if Path(target).is_dir():
+            shutil.copytree(target, link)
+        else:
+            shutil.copy2(target, link)
 
 
 def locate_cub(dirs, files):
@@ -274,6 +291,7 @@ def build_command(a):
     if a.resume_ckpt:
         cmd += ["--resume", a.resume_ckpt]
     cmd += CONFIG_MAPPING[a.config]
+    cmd += RECIPES[getattr(a, "recipe", "none")]
     if a.use_momentum_teacher:
         cmd += ["--use_momentum_teacher", "--teacher_m0", str(a.teacher_m0)]
     if a.aux_detach_global:
@@ -308,6 +326,7 @@ def main():
     p.add_argument("--imb-ratio", dest="imb_ratio", type=int, default=None,
                    help="BaCon long-tail split (cub: 1/10/20/50, scars: 10). Omit = balanced SSB split.")
     p.add_argument("--config", choices=list(CONFIG_MAPPING), default="Base")
+    p.add_argument("--recipe", choices=list(RECIPES), default="none")
     p.add_argument("--epochs", type=int, default=200)
     p.add_argument("--batch-size", dest="batch_size", type=int, default=128)
     p.add_argument("--num-workers", dest="num_workers", type=int, default=4)
@@ -335,7 +354,8 @@ def main():
     a.dataset_name = map_dataset_name(a.dataset_name)
     if not a.run_name:
         a.run_name = f"simgcd_{a.dataset_name}_{a.config}" + (f"_imb{a.imb_ratio}" if a.imb_ratio else "") \
-                     + (f"_s{a.seed}" if a.seed is not None and a.seed >= 0 else "")
+                     + (f"_s{a.seed}" if a.seed is not None and a.seed >= 0 else "") \
+                     + (f"_{a.recipe}" if a.recipe != "none" else "")
     bundle_root = Path(__file__).resolve().parent
     os.chdir(bundle_root)
 

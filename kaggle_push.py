@@ -32,9 +32,9 @@ if hasattr(sys.stdout, "reconfigure"):
 
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
-from kaggle_run_simgcd import CONFIG_MAPPING, IMB_SPLIT_DIR, map_dataset_name  # noqa: E402
+from kaggle_run_simgcd import CONFIG_MAPPING, IMB_SPLIT_DIR, RECIPES, map_dataset_name  # noqa: E402
 
-CODE_FILES = ["kaggle_run_simgcd.py", "train.py", "model.py", "part_modules.py", "pseudo.py",
+CODE_FILES = ["kaggle_run_simgcd.py", "train.py", "lpft.py", "model.py", "part_modules.py", "pseudo.py",
               "teacher.py", "backbone_adapter.py", "dist_est.py", "config.py"]
 CODE_DIRS = ["data", "util"]
 
@@ -96,6 +96,7 @@ def main():
     ap.add_argument("--imb-ratio", "--imb_ratio", dest="imb_ratio", type=int, default=None,
                     help="cub: 1/10/20/50, scars: 10. Omit for the balanced SSB split.")
     ap.add_argument("--config", choices=list(CONFIG_MAPPING), default="Base")
+    ap.add_argument("--recipe", choices=list(RECIPES), default="none")
     ap.add_argument("--epochs", type=int, default=200)
     ap.add_argument("--batch-size", "--batch_size", dest="batch_size", type=int, default=128)
     ap.add_argument("--num-workers", "--num_workers", dest="num_workers", type=int, default=4)
@@ -127,7 +128,8 @@ def main():
     variant = a.config + ("_dg" if a.aux_detach_global else "") + ("_dp" if a.aux_detach_patches else "") \
         + ("_t" if a.use_momentum_teacher else "")
     run_name = f"simgcd_{ds}_{variant}" + (f"_imb{a.imb_ratio}" if a.imb_ratio is not None else "_ssb") \
-        + f"_s{a.seed}" + (f"_{a.exp_name_suffix}" if a.exp_name_suffix else "")
+        + f"_s{a.seed}" + (f"_{a.recipe}" if a.recipe != "none" else "") \
+        + (f"_{a.exp_name_suffix}" if a.exp_name_suffix else "")
     slug = run_name.lower().replace("_", "-")
     user = a.kaggle_user or _get_active_kaggle_username()
 
@@ -137,6 +139,8 @@ def main():
                    "--backbone", a.backbone, "--eval-primary", a.eval_primary,
                    "--time-budget-hours", str(a.time_budget_hours), "--run-name", run_name,
                    "--kmeans-eval-freq", str(a.kmeans_eval_freq)]
+    if a.recipe != "none":
+        runner_args += ["--recipe", a.recipe]
     if a.imb_ratio is not None:
         runner_args += ["--imb-ratio", str(a.imb_ratio)]
     for flag, on in (("--fp16", a.fp16), ("--use-momentum-teacher", a.use_momentum_teacher),
@@ -191,7 +195,8 @@ sys.exit(subprocess.run(cmd).returncode)
     print("=" * 65)
     print(f"Kernel   : {user}/{slug}\nRun      : {run_name}\nDataset  : {ds} "
           f"({'imb' + str(a.imb_ratio) if a.imb_ratio is not None else 'balanced SSB'})\n"
-          f"Config   : {a.config} {CONFIG_MAPPING[a.config]}\nSources  : {sources}\nStaging  : {staging}")
+          f"Config   : {a.config} {CONFIG_MAPPING[a.config]}\n"
+          f"Recipe   : {a.recipe} {RECIPES[a.recipe]}\nSources  : {sources}\nStaging  : {staging}")
     print("=" * 65)
     if a.dry_run:
         print("[DRY RUN] kernel built, not pushed.")
