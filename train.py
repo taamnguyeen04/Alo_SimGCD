@@ -49,6 +49,8 @@ from util.general_utils import AverageMeter, init_experiment
 from util.cluster_and_log_utils import log_accs_from_preds
 from config import exp_root
 from model import DINOHead, info_nce_logits, SupConLoss, DistillLoss, ContrastiveLearningViewGenerator, get_params_groups
+from lpft import (bb_lr_multiplier, cosine_factor, lpft_active, phase,
+                  recipe_name, set_backbone_trainable)
 from teacher import _build_teacher, _ema_update_teacher, _teacher_momentum
 from pseudo import (CEView, audit_pseudo_samples, build_uq_to_true_label,
                     collect_novel_pseudo_from_unlabeled,
@@ -59,6 +61,7 @@ from pseudo import (CEView, audit_pseudo_samples, build_uq_to_true_label,
                     update_train_loader)
 
 FIX_VERSION = 'simgcd-fix-v1'
+M1_VERSION = 'simgcd-m1-v1'
 DEVICE = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
 EVAL_HEADS = ('head', 'global', 'km_cls', 'km_concat')
 
@@ -106,19 +109,76 @@ def _estimate_pi(student, args, tag):
     return est.to(DEVICE), target.to(DEVICE)
 
 
+@torch.no_grad()
+def _compute_bb_rel_drift(bb_params, bb_init):
+    """Relative L2 drift ||theta - theta0|| / ||theta0|| over captured backbone params."""
+    if not bb_params or bb_init is None or len(bb_params) != len(bb_init):
+        return None
+    diff_sq = 0.0
+    init_sq = 0.0
+    for p, p0 in zip(bb_params, bb_init):
+        cur = p.detach().float().cpu()
+        d = cur - p0
+        diff_sq += float(torch.sum(d * d).item())
+        init_sq += float(torch.sum(p0 * p0).item())
+    if init_sq <= 0.0:
+        return None
+    return math.sqrt(diff_sq) / math.sqrt(init_sq)
+
+
+@torch.no_grad()
+def _backbone_bit_equal(bb_params, bb_init):
+    """Exact bit-for-bit equality check between current backbone fp32 weights and theta0."""
+    return len(bb_params) == len(bb_init) and all(
+        torch.equal(p.detach().float().cpu(), p0) for p, p0 in zip(bb_params, bb_init)
+    )
+
+
 def build_optimizers(student, args):
     """Main SGD over backbone(block>=grad_from_block)+projector; separate SGD for
     part queries (lr 0.05) and gates (lr 0.01). F6: block 11 is NOT added to the
-    part optimizer unless --part_late_lr > 0 (legacy double-step)."""
+    part optimizer unless --part_late_lr > 0 (legacy double-step).
+
+    When LP-FT is off: exact 2 groups from get_params_groups(student) (minus part).
+    When LP-FT is on: 4 groups [head_reg, head_noreg, bb_reg, bb_noreg] with 'role'.
+    Always snapshots trainable backbone parameters onto args._bb_params.
+    """
     use_parts = _has_parts(student)
     part_ids = set()
     if use_parts:
         for n, p in student.named_parameters():
             if n.startswith('part_module.') or n.startswith('part_bank.'):
                 part_ids.add(id(p))
-    params_groups = get_params_groups(student)
-    for g in params_groups:
-        g['params'] = [p for p in g['params'] if id(p) not in part_ids]
+
+    backbone = _backbone_of(student)
+    bb_params = [p for p in backbone.parameters() if p.requires_grad]
+    args._bb_params = bb_params
+
+    if lpft_active(args):
+        if not bb_params:
+            raise ValueError('LP-FT is active but trainable backbone parameter list is empty '
+                             f'(grad_from_block={getattr(args, "grad_from_block", "?")}).')
+        bb_ids = {id(p) for p in bb_params}
+        head_reg, head_noreg, bb_reg, bb_noreg = [], [], [], []
+        for name, param in student.named_parameters():
+            if not param.requires_grad or id(param) in part_ids:
+                continue
+            is_noreg = name.endswith('.bias') or len(param.shape) == 1
+            if id(param) in bb_ids:
+                (bb_noreg if is_noreg else bb_reg).append(param)
+            else:
+                (head_noreg if is_noreg else head_reg).append(param)
+        params_groups = [
+            {'params': head_reg, 'role': 'head'},
+            {'params': head_noreg, 'weight_decay': 0., 'role': 'head'},
+            {'params': bb_reg, 'role': 'bb'},
+            {'params': bb_noreg, 'weight_decay': 0., 'role': 'bb'},
+        ]
+    else:
+        params_groups = get_params_groups(student)
+        for g in params_groups:
+            g['params'] = [p for p in g['params'] if id(p) not in part_ids]
+
     optimizer = SGD(params_groups, lr=args.lr, momentum=args.momentum, weight_decay=args.weight_decay)
     optimizer_part = optimizer_gate = None
     if use_parts:
@@ -134,6 +194,24 @@ def build_optimizers(student, args):
     return optimizer, optimizer_part, optimizer_gate
 
 
+def build_scheduler(optimizer, args):
+    """CosineAnnealingLR when LP-FT is off; per-group LambdaLR when LP-FT is on."""
+    if not lpft_active(args):
+        return lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=args.lr * 1e-3)
+    w = int(getattr(args, 'head_warmup_epochs', 0) or 0)
+    r = int(getattr(args, 'bb_ramp_epochs', 0) or 0)
+    s = float(getattr(args, 'bb_lr_scale', 1.0))
+    total = int(args.epochs)
+    lambdas = []
+    for g in optimizer.param_groups:
+        if g.get('role') == 'bb':
+            lambdas.append(lambda ep, _w=w, _r=r, _s=s, _t=total:
+                           cosine_factor(ep, _t) * bb_lr_multiplier(ep, _w, _r, _s))
+        else:
+            lambdas.append(lambda ep, _t=total: cosine_factor(ep, _t))
+    return lr_scheduler.LambdaLR(optimizer, lr_lambda=lambdas)
+
+
 # ---------------------------------------------------------------------------
 # Train
 # ---------------------------------------------------------------------------
@@ -143,6 +221,21 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
 
     optimizer, optimizer_part, optimizer_gate = build_optimizers(student, args)
     part_bank = student.part_bank if use_parts else None
+    bb_params = getattr(args, '_bb_params', [])
+
+    lpft_on = lpft_active(args)
+    lpft_w = int(getattr(args, 'head_warmup_epochs', 0) or 0)
+    lpft_r = int(getattr(args, 'bb_ramp_epochs', 0) or 0)
+    lpft_s = float(getattr(args, 'bb_lr_scale', 1.0))
+    if lpft_on:
+        n_tensors = len(bb_params)
+        n_params = sum(p.numel() for p in bb_params)
+        args.logger.info(
+            f'[LPFT] ON recipe={recipe_name(lpft_w, lpft_r, lpft_s)} warmup={lpft_w} ramp={lpft_r} '
+            f'bb_lr_scale={lpft_s} | backbone: {n_tensors} tensors / {n_params} params '
+            f'(blocks >= {getattr(args, "grad_from_block", 11)})')
+    else:
+        args.logger.info('[LPFT] OFF')
 
     fp16_scaler = None
     if args.fp16:
@@ -153,6 +246,18 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
 
     start_epoch = int(getattr(args, 'start_epoch', 0) or 0)
     resume_state = getattr(args, '_resume_state', None) or {}
+    if getattr(args, 'resume', None):
+        saved_bb = resume_state.get('bb_init')
+        if saved_bb is not None and len(saved_bb) == len(bb_params) and all(
+                tuple(t.shape) == tuple(p.shape) for t, p in zip(saved_bb, bb_params)):
+            bb_init = [t.detach().float().cpu().clone() for t in saved_bb]
+            args.logger.info(f'[RESUME] bb_init restored ({len(bb_init)} tensors).')
+        else:
+            bb_init = None
+            args.logger.info('[RESUME] bb_init not present in checkpoint; drift will log n/a.')
+    else:
+        bb_init = [p.detach().float().cpu().clone() for p in bb_params] if bb_params else None
+
     for key, opt in (('optimizer', optimizer), ('optimizer_part', optimizer_part),
                      ('optimizer_gate', optimizer_gate)):
         if opt is not None and resume_state.get(key) is not None:
@@ -161,8 +266,11 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
                 args.logger.info(f'[RESUME] {key} state restored.')
             except Exception as e:
                 args.logger.warning(f'[RESUME] {key} load failed (fresh state): {e}')
+    if lpft_on:
+        for g in optimizer.param_groups:
+            g.setdefault('initial_lr', float(args.lr))
 
-    exp_lr_scheduler = lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=args.lr * 1e-3)
+    exp_lr_scheduler = build_scheduler(optimizer, args)
     scheduler_part = scheduler_gate = None
     if use_parts:
         scheduler_part = lr_scheduler.CosineAnnealingLR(optimizer_part, T_max=args.epochs, eta_min=0.05 * 1e-3)
@@ -237,12 +345,28 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
                          f'{"ON" if args.enable_novel_pseudo else "OFF"} | decisions on test-transform images')
 
     kmeans_seeds_epoch = (0,)
+    args._last_bb_rel_drift = None
     for epoch in range(start_epoch, args.epochs):
         t_ep = time.time()
         loss_record = AverageMeter()
         comp = {k: AverageMeter() for k in ('cls', 'cluster', 'supcon', 'con', 'xce', 'aux', 'gate', 'cap')}
         if teacher is not None:
             args._teacher_m = _teacher_momentum(epoch, args.epochs, teacher_m0)
+
+        if lpft_on:
+            ep_mult = bb_lr_multiplier(epoch, lpft_w, lpft_r, lpft_s)
+            ep_phase = phase(ep_mult, lpft_s)
+            n_trainable = set_backbone_trainable(bb_params, ep_mult > 0.0)
+            lr_head = float(optimizer.param_groups[0]['lr'])
+            lr_bb = float(next(g['lr'] for g in optimizer.param_groups if g.get('role') == 'bb'))
+            args.logger.info(
+                f'[LPFT] ep{epoch} phase={ep_phase} mult={ep_mult:.4f} '
+                f'lr_head={lr_head:.6f} lr_bb={lr_bb:.6f} bb_trainable_tensors={n_trainable}')
+        else:
+            ep_mult = 1.0
+            ep_phase = 'off'
+            lr_head = float(optimizer.param_groups[0]['lr'])
+            lr_bb = lr_head
 
         student.train()
         for batch_idx, batch in enumerate(train_loader):
@@ -322,11 +446,11 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
                         pstr += f'cap: {loss_cap.item():.4f} '
 
             loss_record.update(loss.item(), class_labels.size(0))
-            optimizer.zero_grad()
+            optimizer.zero_grad(set_to_none=True)
             if optimizer_part is not None:
-                optimizer_part.zero_grad()
+                optimizer_part.zero_grad(set_to_none=True)
             if optimizer_gate is not None:
-                optimizer_gate.zero_grad()
+                optimizer_gate.zero_grad(set_to_none=True)
             if fp16_scaler is None:
                 loss.backward()
                 optimizer.step()
@@ -369,6 +493,19 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
         comp_str = ' '.join(f'{k}={m.avg:.4f}' for k, m in comp.items() if m.count > 0)
         args.logger.info(f'Train Epoch: {epoch} Avg Loss: {loss_record.avg:.4f} | {comp_str} | '
                          f'lr {optimizer.param_groups[0]["lr"]:.5f} | {time.time() - t_ep:.0f}s')
+
+        bb_rel_drift = _compute_bb_rel_drift(bb_params, bb_init)
+        args._last_bb_rel_drift = bb_rel_drift
+        drift_str = f'{bb_rel_drift:.6f}' if bb_rel_drift is not None else 'n/a'
+        args.logger.info(f'[DRIFT] ep{epoch} bb_rel_drift={drift_str}')
+
+        if lpft_on and bb_init is not None:
+            if lpft_w > 0 and epoch < lpft_w:
+                if not _backbone_bit_equal(bb_params, bb_init):
+                    raise RuntimeError('backbone moved during head warmup')
+            elif epoch == lpft_w:
+                if _backbone_bit_equal(bb_params, bb_init):
+                    raise RuntimeError('backbone did not unfreeze')
 
         # ---------------- evaluation (F1) ----------------
         kf = int(args.kmeans_eval_freq)
@@ -523,7 +660,10 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
             'optimizer': optimizer.state_dict(),
             'epoch': epoch + 1,
             'fix_version': FIX_VERSION,
+            'm1_version': M1_VERSION,
         }
+        if bb_init is not None:
+            save_dict['bb_init'] = bb_init
         if optimizer_part is not None:
             save_dict['optimizer_part'] = optimizer_part.state_dict()
             save_dict['optimizer_gate'] = optimizer_gate.state_dict()
@@ -642,8 +782,10 @@ def test(model, test_loader, epoch, save_name, args, kmeans=False, kmeans_seeds=
 def final_eval(student, test_loader, unlabelled_train_loader, args):
     seeds = [int(s) for s in str(args.final_kmeans_seeds).split(',') if s.strip() != '']
     ep = args.epochs - 1
-    summary = {'fix_version': FIX_VERSION, 'epoch': ep, 'eval_primary': args.eval_primary,
-               'kmeans_seeds': seeds, 'note': 'last-epoch numbers: these are the ones to report',
+    summary = {'fix_version': FIX_VERSION, 'm1_version': M1_VERSION, 'epoch': ep,
+               'eval_primary': args.eval_primary, 'kmeans_seeds': seeds,
+               'bb_rel_drift': getattr(args, '_last_bb_rel_drift', None),
+               'note': 'last-epoch numbers: these are the ones to report',
                'splits': {}}
     args.logger.info('=' * 70)
     args.logger.info(f'[FINAL] last epoch {ep}: head/global argmax + K-means over seeds {seeds}')
@@ -784,6 +926,14 @@ def build_parser():
     parser.add_argument('--novel_jaccard_th', type=float, default=0.6)
     parser.add_argument('--novel_agree_th', type=float, default=0.7)
     parser.add_argument('--novel_min_size', type=int, default=10)
+
+    # LP-FT (M1 / HW / LR02)
+    parser.add_argument('--head_warmup_epochs', type=int, default=0,
+                        help='LP-FT: initial epochs (0..W-1) with trainable backbone blocks frozen (requires_grad=False).')
+    parser.add_argument('--bb_ramp_epochs', type=int, default=0,
+                        help='LP-FT: linear ramp epochs for backbone LR after warmup (0 = immediate step to bb_lr_scale).')
+    parser.add_argument('--bb_lr_scale', type=float, default=1.0,
+                        help='LP-FT: post-ramp backbone LR scale factor in (0, 1].')
     return parser
 
 
@@ -802,6 +952,23 @@ def validate_args(args, parser):
     for f in args.eval_funcs:
         if f not in ('v2', 'v2b'):
             parser.error(f'--eval_funcs {f!r} unknown (use v2 or v2b)')
+    w = int(getattr(args, 'head_warmup_epochs', 0) or 0)
+    r = int(getattr(args, 'bb_ramp_epochs', 0) or 0)
+    s = float(getattr(args, 'bb_lr_scale', 1.0))
+    if w < 0:
+        parser.error(f'--head_warmup_epochs must be >= 0 (got {w})')
+    if r < 0:
+        parser.error(f'--bb_ramp_epochs must be >= 0 (got {r})')
+    if s <= 0.0 or s > 1.0:
+        parser.error(f'--bb_lr_scale must be in (0, 1] (got {s})')
+    if lpft_active(args):
+        if w + r >= int(args.epochs):
+            parser.error(f'LP-FT requires head_warmup_epochs + bb_ramp_epochs < epochs '
+                         f'(got {w} + {r} >= {args.epochs})')
+        if float(args.part_late_lr) > 0:
+            parser.error('LP-FT cannot be combined with --part_late_lr > 0 (block 11 would be stepped by two optimizers).')
+        if int(args.grad_from_block) >= 12:
+            parser.error(f'LP-FT requires at least one trainable backbone block (got --grad_from_block {args.grad_from_block}).')
 
 
 def _git_commit():
@@ -893,7 +1060,8 @@ def load_resume(model, args):
     if isinstance(ckpt, dict):
         args.start_epoch = int(ckpt.get('epoch', 0) or 0)
         args._resume_state = {k: ckpt.get(k) for k in
-                              ('optimizer', 'optimizer_part', 'optimizer_gate', 'teacher', 'pseudo_state')}
+                              ('optimizer', 'optimizer_part', 'optimizer_gate',
+                               'teacher', 'pseudo_state', 'bb_init')}
     args.logger.info(f'[RESUME] start_epoch={args.start_epoch}')
 
 
@@ -907,7 +1075,7 @@ def main(argv=None):
     args.num_classes = args.num_labeled_classes + args.num_unlabeled_classes
 
     init_experiment(args, runner_name=['simgcd'], exp_id=(args.exp_name if args.exact_log_dir else None))
-    args.logger.info(f'[{FIX_VERSION}] commit={_git_commit()} device={DEVICE} torch={torch.__version__}')
+    args.logger.info(f'[{FIX_VERSION}] m1={M1_VERSION} commit={_git_commit()} device={DEVICE} torch={torch.__version__}')
     args.logger.info(f'Using evaluation function {args.eval_funcs[0]} to print results')
     if DEVICE.type == 'cuda':
         torch.backends.cudnn.benchmark = True
@@ -939,6 +1107,7 @@ def main(argv=None):
 
     eff = {k: v for k, v in vars(args).items()
            if not k.startswith('_') and isinstance(v, (int, float, str, bool, list, type(None)))}
+    eff['m1_version'] = M1_VERSION
     eff['train_classes'] = [int(c) for c in args.train_classes]
     eff['unlabeled_classes'] = [int(c) for c in args.unlabeled_classes]
     with open(os.path.join(args.log_dir, 'effective_config.json'), 'w', encoding='utf-8') as f:

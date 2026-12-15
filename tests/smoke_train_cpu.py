@@ -49,10 +49,15 @@ CONFIGS = {
                    + ['--pseudo_mode', '2', '--confidence_threshold', '0.0'],
     'Base_pseudo_m3': PSEUDO + ['--pseudo_mode', '3', '--pseudo_bar_k', '0.0', '--pseudo_conf_bar', '0.0',
                                 '--pseudo_min_hi', '1'],
+    'HW': ['--head_warmup_epochs', '2', '--bb_ramp_epochs', '2', '--bb_lr_scale', '1.0'],
+    'M1': ['--head_warmup_epochs', '2', '--bb_ramp_epochs', '2', '--bb_lr_scale', '0.2'],
+    'LR02': ['--head_warmup_epochs', '0', '--bb_ramp_epochs', '0', '--bb_lr_scale', '0.2'],
+    'M1_Prototype': ['--use_parts', '--ablate_adaptive_capacity',
+                     '--head_warmup_epochs', '2', '--bb_ramp_epochs', '2', '--bb_lr_scale', '0.2'] + SHORT,
 }
 
 EXPECT_IN_LOG = {
-    'Base': ['[simgcd-fix-v1]', '[EVAL ep0]', '[FINAL — REPORT] test', '[TEACHER] OFF'],
+    'Base': ['[simgcd-fix-v1]', '[LPFT] OFF', '[DRIFT]', '[EVAL ep0]', '[FINAL — REPORT] test', '[TEACHER] OFF'],
     'XCE': ['xce='],
     'Prototype': ['[TAIL-AWARE] OFF', '[AdaPart] gates', 'block-11 extra group: OFF', 'km_concat'],
     'Prototype_Tailaware': ['[TAIL-AWARE] estimate at start', '[TAIL-AWARE] after ep1', 'cap=',
@@ -61,6 +66,11 @@ EXPECT_IN_LOG = {
     'Full': ['[TEACHER] Momentum teacher ON', '[PSEUDO LABELING] Iteration 2'],
     'Full_detach': ['detach_global=True', 'detach_patches=True', '[MODE 2]'],
     'Base_pseudo_m3': ['[MODE 3]'],
+    'HW': ['[LPFT] ON', 'phase=frozen', 'phase=ramp', 'phase=full', '[DRIFT]'],
+    'M1': ['[LPFT] ON', 'phase=frozen', 'phase=ramp', 'phase=full', '[DRIFT]'],
+    'LR02': ['[LPFT] ON', 'recipe=LR02', 'phase=full', '[DRIFT]'],
+    'M1_Prototype': ['[LPFT] ON', 'phase=frozen', 'phase=ramp', 'phase=full', '[DRIFT]',
+                     '[AdaPart] gates', 'km_concat'],
 }
 
 
@@ -160,6 +170,21 @@ def main():
                     if needle not in log:
                         problems.append(f'Full_resume: log lacks {needle!r}')
                 print(f'[SMOKE] {"Full_resume":20s} ok in {dt:5.1f}s  ({n_ps} pseudo samples carried over)')
+
+        # resume M1 starting in the middle of the frozen warmup phase (after ep0 -> ep1..ep5)
+        if not only or only == 'M1':
+            m1_p1_dir, _, _ = run('M1_part1', CONFIGS['M1'] + ['--max_hours', '1e-9'], root)
+            src_m1 = os.path.join(m1_p1_dir, 'checkpoints', 'model.pt')
+            if os.path.isfile(src_m1):
+                log_dir, _, dt = run('M1_resume', CONFIGS['M1'] + ['--resume', src_m1], root)
+                log = read_log(log_dir)
+                for needle in ('[RESUME] start_epoch=1', '[RESUME] bb_init restored',
+                               '[LPFT] ep1 phase=frozen', '[LPFT] ep2 phase=ramp',
+                               '[LPFT] ep3 phase=full', '[DRIFT] ep1 bb_rel_drift=0.000000',
+                               '[FINAL — REPORT] test'):
+                    if needle not in log:
+                        problems.append(f'M1_resume: log lacks {needle!r}')
+                print(f'[SMOKE] {"M1_resume":20s} ok in {dt:5.1f}s  (resumed mid-warmup)')
     finally:
         if os.environ.get('SMOKE_KEEP'):
             print('[SMOKE] kept outputs in', root)
