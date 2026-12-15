@@ -567,6 +567,9 @@ def _dataset_targets(ds):
         raw = _np.asarray(ds.target).reshape(-1)
         if len(raw) == len(ds):
             return _apply_tform((raw.astype(int) - 1).tolist(), ds)
+    samples = getattr(ds, 'samples', None)        # FGVCAircraft / ImageFolder fallback
+    if samples is not None and len(samples) == len(ds):
+        return _apply_tform([int(s[1]) for s in samples], ds)
     return None
 
 

@@ -46,7 +46,7 @@ from data.get_datasets import get_datasets, get_class_splits
 from data.data_utils import MergedDataset
 
 from util.general_utils import AverageMeter, init_experiment
-from util.cluster_and_log_utils import log_accs_from_preds
+from util.cluster_and_log_utils import MMF_KEYS, log_accs_from_preds, set_args_mmf
 from config import exp_root
 from model import DINOHead, info_nce_logits, SupConLoss, DistillLoss, ContrastiveLearningViewGenerator, get_params_groups
 from lpft import (bb_lr_multiplier, cosine_factor, lpft_active, phase,
@@ -218,6 +218,7 @@ def build_scheduler(optimizer, args):
 def train(student, train_loader, test_loader, unlabelled_train_loader, args):
     args._train_t0 = time.time()
     use_parts = _has_parts(student)
+    set_args_mmf(args, train_loader)
 
     optimizer, optimizer_part, optimizer_gate = build_optimizers(student, args)
     part_bank = student.part_bank if use_parts else None
@@ -346,6 +347,10 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
 
     kmeans_seeds_epoch = (0,)
     args._last_bb_rel_drift = None
+    hist_path = os.path.join(args.log_dir, 'eval_history.jsonl')
+    if start_epoch == 0:
+        with open(hist_path, 'w', encoding='utf-8'):
+            pass
     for epoch in range(start_epoch, args.epochs):
         t_ep = time.time()
         loss_record = AverageMeter()
@@ -511,11 +516,11 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
         kf = int(args.kmeans_eval_freq)
         do_km = kf > 0 and (epoch % kf == 0 or epoch == args.epochs - 1)
         args.logger.info('Testing on unlabelled examples in the training data...')
-        res_u = test(student, unlabelled_train_loader, epoch, 'Train ACC Unlabelled', args,
-                     kmeans=do_km, kmeans_seeds=kmeans_seeds_epoch)
+        res_u, out_u = test(student, unlabelled_train_loader, epoch, 'Train ACC Unlabelled', args,
+                            kmeans=do_km, kmeans_seeds=kmeans_seeds_epoch, return_preds=True)
         args.logger.info('Testing on disjoint test set...')
-        res_t = test(student, test_loader, epoch, 'Test ACC', args,
-                     kmeans=do_km, kmeans_seeds=kmeans_seeds_epoch)
+        res_t, out_t = test(student, test_loader, epoch, 'Test ACC', args,
+                            kmeans=do_km, kmeans_seeds=kmeans_seeds_epoch, return_preds=True)
         h_u, h_t = res_u['head'], res_t['head']
         args.logger.info('Train Accuracies: All {:.4f} | Old {:.4f} | New {:.4f}'.format(*h_u[:3]))
         args.logger.info('Test Accuracies: All {:.4f} | Old {:.4f} | New {:.4f}'.format(*h_t[:3]))
@@ -523,6 +528,19 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
             args.logger.info(f'[EVAL ep{epoch}] {split} ' + ' | '.join(
                 f'{k} {_fmt(res[k])}' for k in EVAL_HEADS if k in res)
                 + f'  (primary={args.eval_primary})')
+
+        hist_rec = {
+            'epoch': epoch,
+            'phase': ep_phase,
+            'mult': float(ep_mult),
+            'lr_head': float(lr_head),
+            'lr_bb': float(lr_bb),
+            'bb_rel_drift': bb_rel_drift,
+            'du': _pack_eval_block(res_u, out_u.get('mmf')),
+            'test': _pack_eval_block(res_t, out_t.get('mmf')),
+        }
+        with open(hist_path, 'a', encoding='utf-8') as hf:
+            hf.write(json.dumps(hist_rec) + '\n')
 
         # F2: oracle tracking only (selected on test/D_U labels -> never report).
         prim = args.eval_primary
@@ -698,26 +716,68 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
 
 
 # ---------------------------------------------------------------------------
-# Evaluation (F1)
+# Evaluation (F1 + B1-B5)
 # ---------------------------------------------------------------------------
+EFFRANK_DEFINITION = (
+    'exp(-sum(p * log(p))) where p = sigma / sum(sigma), '
+    'sigma = torch.linalg.svdvals(Z - mean(Z, dim=0)), Z = L2_normalize(CLS)'
+)
+
+
+@torch.no_grad()
+def compute_effrank(cls_features):
+    """Roy-Vetterli effective rank of mean-centered L2-normalized CLS features."""
+    z = F.normalize(torch.as_tensor(cls_features, dtype=torch.float64), dim=-1)
+    zc = z - z.mean(dim=0, keepdim=True)
+    sigma = torch.linalg.svdvals(zc)
+    total = sigma.sum()
+    if float(total.item()) <= 0.0:
+        return 0.0
+    p = sigma / total
+    p = p[p > 0]
+    return float(torch.exp(-(p * torch.log(p)).sum()).item())
+
+
+def _pack_eval_block(res, mmf_map=None):
+    block = {}
+    for k in EVAL_HEADS:
+        if k not in res:
+            continue
+        r = res[k]
+        entry = {'all': r[0], 'old': r[1], 'new': r[2], 'nmi': r[3], 'ari': r[4]}
+        m = mmf_map.get(k) if mmf_map else None
+        if m:
+            entry.update(m)
+        block[k] = entry
+    return block
+
+
 def _kmeans_eval(feats, targets, mask, seeds, save_name, epoch, args):
     from sklearn.cluster import KMeans
-    per_seed, preds0 = [], None
+    per_seed, mmf_list, preds0 = [], [], None
     for s in seeds:
         km = KMeans(n_clusters=args.num_classes, random_state=int(s), n_init=10).fit(feats)
-        r = log_accs_from_preds(y_true=targets, y_pred=km.labels_, mask=mask, T=epoch,
-                                eval_funcs=args.eval_funcs, save_name=f'{save_name} seed{s}',
-                                print_output=(len(seeds) == 1), args=args)
+        r, mmf = log_accs_from_preds(y_true=targets, y_pred=km.labels_, mask=mask, T=epoch,
+                                     eval_funcs=args.eval_funcs, save_name=f'{save_name} seed{s}',
+                                     print_output=(len(seeds) == 1), args=args, return_mmf=True)
         per_seed.append(r)
+        mmf_list.append(mmf)
         if preds0 is None:
             preds0 = km.labels_.copy()
     arr = np.array([[x if x is not None else np.nan for x in r] for r in per_seed], dtype=float)
     mean = tuple(np.nanmean(arr, axis=0).tolist())
     std = tuple(np.nanstd(arr, axis=0).tolist())
+    mmf_mean = None
+    valid_mmf = [m for m in mmf_list if m is not None]
+    if valid_mmf:
+        mmf_mean = {}
+        for mk in MMF_KEYS:
+            vals = [m[mk] for m in valid_mmf if m.get(mk) is not None]
+            mmf_mean[mk] = float(np.mean(vals)) if vals else None
     if len(seeds) > 1:
         args.logger.info(f'Epoch {epoch}, {save_name} ({len(seeds)} seeds): All {mean[0]:.4f}±{std[0]:.4f} | '
                          f'Old {mean[1]:.4f}±{std[1]:.4f} | New {mean[2]:.4f}±{std[2]:.4f}')
-    return mean, std, per_seed, preds0
+    return mean, std, per_seed, preds0, mmf_mean
 
 
 @torch.no_grad()
@@ -732,8 +792,8 @@ def test(model, test_loader, epoch, save_name, args, kmeans=False, kmeans_seeds=
     model.eval()
     use_parts = _has_parts(model)
     num_lab = len(args.train_classes)
-    head_p, glob_p, tgt, cls_f, cat_f = [], [], [], [], []
-    for images, label, _ in tqdm(test_loader, disable=not getattr(args, 'tqdm', True)):
+    head_p, glob_p, tgt, uqs, cls_f, cat_f = [], [], [], [], [], []
+    for images, label, uq_idx in tqdm(test_loader, disable=not getattr(args, 'tqdm', True)):
         images = _dev(images)
         if use_parts:
             _, logits = model(images)
@@ -746,6 +806,7 @@ def test(model, test_loader, epoch, save_name, args, kmeans=False, kmeans_seeds=
         head_p.append(logits.argmax(1).cpu().numpy())
         glob_p.append(glob.argmax(1).cpu().numpy())
         tgt.append(np.asarray(label.cpu() if torch.is_tensor(label) else label).reshape(-1))
+        uqs.append(np.asarray(uq_idx.cpu() if torch.is_tensor(uq_idx) else uq_idx).reshape(-1))
         if kmeans:
             cls_n = F.normalize(cls.float(), dim=-1)
             cls_f.append(cls_n.cpu())
@@ -755,24 +816,40 @@ def test(model, test_loader, epoch, save_name, args, kmeans=False, kmeans_seeds=
                 cat_f.append(F.normalize(torch.cat([cls_n, F.normalize(r_pool, dim=-1)], dim=-1), dim=-1).cpu())
 
     targets = np.concatenate(tgt).astype(int)
+    uq_arr = np.concatenate(uqs)
     mask = targets < num_lab
     head_p, glob_p = np.concatenate(head_p), np.concatenate(glob_p)
-    res = {'head': log_accs_from_preds(y_true=targets, y_pred=head_p, mask=mask, T=epoch,
-                                       eval_funcs=args.eval_funcs, save_name=save_name, args=args)}
+    r_head, mmf_head = log_accs_from_preds(y_true=targets, y_pred=head_p, mask=mask, T=epoch,
+                                           eval_funcs=args.eval_funcs, save_name=save_name,
+                                           args=args, return_mmf=True)
+    res = {'head': r_head}
+    mmf_map = {'head': mmf_head}
     if use_parts:
-        res['global'] = log_accs_from_preds(y_true=targets, y_pred=glob_p, mask=mask, T=epoch,
-                                            eval_funcs=args.eval_funcs, save_name=f'{save_name} global-argmax',
-                                            args=args)
+        r_glob, mmf_glob = log_accs_from_preds(y_true=targets, y_pred=glob_p, mask=mask, T=epoch,
+                                               eval_funcs=args.eval_funcs,
+                                               save_name=f'{save_name} global-argmax',
+                                               args=args, return_mmf=True)
+        res['global'] = r_glob
+        mmf_map['global'] = mmf_glob
     else:
         res['global'] = res['head']
-    out = {'targets': targets, 'mask': mask, 'head': head_p, 'global': glob_p, 'km_detail': {}}
+        mmf_map['global'] = mmf_head
+    out = {'targets': targets, 'mask': mask, 'head': head_p, 'global': glob_p,
+           'uq': uq_arr, 'km_detail': {}, 'mmf': mmf_map}
     if kmeans:
+        cls_mat = torch.cat(cls_f) if cls_f else None
+        if cls_mat is not None:
+            out['cls'] = cls_mat.numpy().astype(np.float16)
+            out['cls_fp32'] = cls_mat
         for key, feats in (('km_cls', cls_f), ('km_concat', cat_f)):
             if not feats:
                 continue
-            mean, std, per_seed, p0 = _kmeans_eval(torch.cat(feats).numpy(), targets, mask, kmeans_seeds,
-                                                   f'{save_name} {key.replace("_", "-")}', epoch, args)
+            mat = cls_mat if key == 'km_cls' else torch.cat(feats)
+            mean, std, per_seed, p0, mmf_km = _kmeans_eval(
+                mat.numpy(), targets, mask, kmeans_seeds,
+                f'{save_name} {key.replace("_", "-")}', epoch, args)
             res[key] = mean
+            mmf_map[key] = mmf_km
             out[key] = p0
             out['km_detail'][key] = {'mean': mean, 'std': std, 'per_seed': per_seed,
                                      'seeds': [int(s) for s in kmeans_seeds]}
@@ -785,6 +862,7 @@ def final_eval(student, test_loader, unlabelled_train_loader, args):
     summary = {'fix_version': FIX_VERSION, 'm1_version': M1_VERSION, 'epoch': ep,
                'eval_primary': args.eval_primary, 'kmeans_seeds': seeds,
                'bb_rel_drift': getattr(args, '_last_bb_rel_drift', None),
+               'effrank': {'definition': EFFRANK_DEFINITION},
                'note': 'last-epoch numbers: these are the ones to report',
                'splits': {}}
     args.logger.info('=' * 70)
@@ -792,21 +870,22 @@ def final_eval(student, test_loader, unlabelled_train_loader, args):
     for split, loader in (('du', unlabelled_train_loader), ('test', test_loader)):
         res, out = test(student, loader, ep, f'FINAL {split}', args, kmeans=True,
                         kmeans_seeds=seeds, return_preds=True)
-        block = {}
+        block = _pack_eval_block(res, out.get('mmf'))
         for k in EVAL_HEADS:
-            if k not in res:
-                continue
-            r = res[k]
-            block[k] = {'all': r[0], 'old': r[1], 'new': r[2], 'nmi': r[3], 'ari': r[4]}
-            if k in out['km_detail']:
+            if k in out['km_detail'] and k in block:
                 d = out['km_detail'][k]
                 block[k].update({'all_std': d['std'][0], 'old_std': d['std'][1], 'new_std': d['std'][2],
                                  'per_seed_all': [x[0] for x in d['per_seed']]})
         summary['splits'][split] = block
+        if out.get('cls_fp32') is not None:
+            summary['effrank'][split] = compute_effrank(out['cls_fp32'])
         np.savez_compressed(os.path.join(args.log_dir, f'final_preds_{split}.npz'),
                             **{k: v for k, v in out.items() if isinstance(v, np.ndarray)})
         args.logger.info(f'[FINAL — REPORT] {split}: ' + ' | '.join(
             f'{k} {_fmt(res[k])}' for k in EVAL_HEADS if k in res))
+    if 'du' in summary['effrank'] and 'test' in summary['effrank']:
+        args.logger.info(f'[FINAL — EFFRANK] du={summary["effrank"]["du"]:.4f} | '
+                         f'test={summary["effrank"]["test"]:.4f}')
     with open(os.path.join(args.log_dir, 'final_metrics.json'), 'w', encoding='utf-8') as f:
         json.dump(summary, f, indent=2)
     args.logger.info(f'[FINAL] written {os.path.join(args.log_dir, "final_metrics.json")}')

@@ -2,12 +2,14 @@
 
     python -m pytest -q tests/test_lpft.py
 """
+import json
 import math
 import os
 import re
 import sys
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 import torch
 import torch.nn as nn
@@ -409,4 +411,225 @@ def test_a9_hard_guards_and_missing_bb_init_resume(tmp_path):
     with torch.no_grad():
         p[0][0] = torch.nextafter(p[0][0], torch.tensor(2.0))
     assert not T._backbone_bit_equal(p, t0)
+
+
+# ---------------------------------------------------------------------------
+# T8: BaCon verbatim MMF split & calculate_acc + B2-B5 outputs
+# ---------------------------------------------------------------------------
+def _bacon_ref_set_args_mmf(targets_list, num_labeled_classes):
+    """Verbatim reference of BaCon alogcd_fglt/util/cluster_and_log_utils.py::set_args_mmf."""
+    t = torch.tensor(targets_list)
+    known = t[t < num_labeled_classes]
+    unknown = t[t >= num_labeled_classes]
+
+    k_cls_idx, ins_num = torch.unique(known, return_counts=True)
+    val, _ = torch.sort(ins_num, descending=True)
+    if len(k_cls_idx) == 5:
+        many_thre, few_thre = val[1], val[2]
+    else:
+        many_thre = val[int(1 / 3 * len(k_cls_idx))]
+        few_thre = val[int(2 / 3 * len(k_cls_idx))]
+    km = k_cls_idx[ins_num > many_thre]
+    kf = k_cls_idx[ins_num < few_thre]
+    kmed = k_cls_idx[(ins_num <= many_thre) & (ins_num >= few_thre)]
+
+    uk_cls_idx, ins_num = torch.unique(unknown, return_counts=True)
+    val, _ = torch.sort(ins_num, descending=True)
+    if len(k_cls_idx) == 5:
+        many_thre, few_thre = val[1], val[2]
+    else:
+        many_thre = val[int(1 / 3 * len(uk_cls_idx))]
+        few_thre = val[int(2 / 3 * len(uk_cls_idx))]
+    um = uk_cls_idx[ins_num > many_thre]
+    uf = uk_cls_idx[ins_num < few_thre]
+    umed = uk_cls_idx[(ins_num <= many_thre) & (ins_num >= few_thre)]
+    return km, kmed, kf, um, umed, uf
+
+
+def _bacon_ref_calculate_acc(ind_map, w, list_targets):
+    """Verbatim reference of BaCon alogcd_fglt/util/cluster_and_log_utils.py::calculate_acc."""
+    acc_list = []
+    for targets in list_targets:
+        if targets is None:
+            acc_list.append(-1.)
+            continue
+        targets = targets.numpy().tolist()
+        acc = 0
+        total_instances = 0
+        for i in targets:
+            acc += w[ind_map[i], i]
+            total_instances += sum(w[:, i])
+        if total_instances != 0:
+            acc /= total_instances
+            acc_list.append(acc * 100)
+        else:
+            acc_list.append(-1.)
+    return acc_list
+
+
+def test_t8_mmf_and_calculate_acc_match_bacon():
+    from util.cluster_and_log_utils import (
+        MMF_KEYS, calculate_acc, compute_mmf_from_assignment,
+        set_args_mmf, split_cluster_acc_v2,
+    )
+
+    # 1. Hand-computed 6 known + 6 novel example with non-identity target_transform
+    # Known counts: c0=60, c1=50, c2=40, c3=30, c4=20, c5=10
+    # Sorted desc: [60, 50, 40, 30, 20, 10] -> idx 2=40 (many_thre), idx 4=20 (few_thre)
+    # >40: {0, 1}; [20..40]: {2, 3, 4}; <20: {5}
+    # Novel counts: c6=55, c7=45, c8=35, c9=25, c10=15, c11=5
+    # >35: {6, 7}; [15..35]: {8, 9, 10}; <15: {11}
+    counts = [60, 50, 40, 30, 20, 10, 55, 45, 35, 25, 15, 5]
+    raw_offset = 100
+    lab_raw, unl_raw = [], []
+    for c, n in enumerate(counts):
+        if c < 6:
+            lab_raw += [raw_offset + c] * (n // 2)
+            unl_raw += [raw_offset + c] * (n - n // 2)
+        else:
+            unl_raw += [raw_offset + c] * n
+
+    lab_ds = SimpleNamespace(
+        targets=lab_raw, uq_idxs=np.arange(len(lab_raw)),
+        target_transform=lambda x: x - raw_offset,
+    )
+    unl_ds = SimpleNamespace(
+        targets=unl_raw, uq_idxs=np.arange(len(lab_raw), len(lab_raw) + len(unl_raw)),
+        target_transform=lambda x: x - raw_offset,
+    )
+    loader = SimpleNamespace(dataset=SimpleNamespace(labelled_dataset=lab_ds, unlabelled_dataset=unl_ds))
+    args = SimpleNamespace(num_labeled_classes=6, logger=_SilentLog())
+    set_args_mmf(args, loader)
+
+    assert args.known_many_cls.tolist() == [0, 1]
+    assert args.known_median_cls.tolist() == [2, 3, 4]
+    assert args.known_few_cls.tolist() == [5]
+    assert args.unknown_many_cls.tolist() == [6, 7]
+    assert args.unknown_median_cls.tolist() == [8, 9, 10]
+    assert args.unknown_few_cls.tolist() == [11]
+
+    # Exact match with verbatim BaCon set_args_mmf
+    flat_true = [c for c, n in enumerate(counts) for _ in range(n)]
+    ref_groups = _bacon_ref_set_args_mmf(flat_true, 6)
+    got_groups = (args.known_many_cls, args.known_median_cls, args.known_few_cls,
+                  args.unknown_many_cls, args.unknown_median_cls, args.unknown_few_cls)
+    for g, r in zip(got_groups, ref_groups):
+        assert torch.equal(g, r)
+
+    # Every class in exactly one group
+    all_seen = [int(c) for g in got_groups for c in g.tolist()]
+    assert sorted(all_seen) == list(range(12))
+
+    # Hand-computed Hungarian + calculate_acc (perm shifts class c -> (c + 3) % 12)
+    # 4 samples per class:
+    #   c0,c1 (KMany): 4/4 and 3/4 correct -> 7/8 = 87.5%
+    #   c2,c3,c4 (KMed): 4/4, 2/4, 2/4 -> 8/12 = 66.6667%
+    #   c5 (KFew): 1/4 = 25.0%  (wait: keep >=2/4 or distinct so Hungarian maps cleanly!)
+    # Use 10 samples per class with >=6 correct so Hungarian uniquely maps (c+3)%12 -> c
+    y_true, y_pred = [], []
+    correct_per_c = [10, 8, 9, 7, 8, 6, 10, 9, 8, 7, 6, 7]
+    for c, k_ok in enumerate(correct_per_c):
+        mapped = (c + 3) % 12
+        wrong = (c + 4) % 12
+        y_true += [c] * 10
+        y_pred += [mapped] * k_ok + [wrong] * (10 - k_ok)
+    y_true = np.array(y_true)
+    y_pred = np.array(y_pred)
+    mask = y_true < 6
+
+    _, _, _, ind_map, w = split_cluster_acc_v2(y_true, y_pred, mask, return_assignment=True)
+    got_pct = calculate_acc(ind_map, w, list(got_groups))
+    ref_pct = _bacon_ref_calculate_acc(ind_map, w, list(ref_groups))
+    assert got_pct == ref_pct
+    expected_pct = [
+        (10 + 8) / 20 * 100,
+        (9 + 7 + 8) / 30 * 100,
+        6 / 10 * 100,
+        (10 + 9) / 20 * 100,
+        (8 + 7 + 6) / 30 * 100,
+        7 / 10 * 100,
+    ]
+    for a, b in zip(got_pct, expected_pct):
+        assert math.isclose(a, b, rel_tol=1e-12)
+
+    mmf_frac = compute_mmf_from_assignment(ind_map, w, args)
+    assert list(mmf_frac.keys()) == list(MMF_KEYS)
+    for k, exp in zip(MMF_KEYS, expected_pct):
+        assert math.isclose(mmf_frac[k], exp / 100.0, rel_tol=1e-12)
+
+    # 2. CIFAR-10 special case (5 known + 5 novel) matches BaCon verbatim
+    c10_counts = [100, 80, 60, 40, 20, 90, 70, 50, 30, 10]
+    c10_targets = [c for c, n in enumerate(c10_counts) for _ in range(n)]
+    c10_ds = SimpleNamespace(targets=c10_targets, uq_idxs=np.arange(len(c10_targets)), target_transform=None)
+    c10_args = SimpleNamespace(num_labeled_classes=5, logger=_SilentLog())
+    set_args_mmf(c10_args, SimpleNamespace(dataset=c10_ds))
+    c10_ref = _bacon_ref_set_args_mmf(c10_targets, 5)
+    c10_got = (c10_args.known_many_cls, c10_args.known_median_cls, c10_args.known_few_cls,
+               c10_args.unknown_many_cls, c10_args.unknown_median_cls, c10_args.unknown_few_cls)
+    for g, r in zip(c10_got, c10_ref):
+        assert torch.equal(g, r)
+
+
+def test_b2_to_b5_outputs_and_effrank(tmp_path):
+    """Verify eval_history.jsonl, final_metrics.json (MMF + EffRank), and final_preds_*.npz (cls fp16 + uq)."""
+    import train as T
+    from util.cluster_and_log_utils import MMF_KEYS
+
+    # Hand-checked EffRank: 4 orthogonal unit vectors in R^8 -> 3 equal nonzero singular values after centering
+    eye = torch.eye(4, 8)
+    assert math.isclose(T.compute_effrank(eye), 3.0, rel_tol=1e-6)
+    # Two antipodal unit vectors in R^8 -> rank 1 after centering -> effrank == 1.0
+    two = torch.tensor([[1.0, 0.0, 0.0, 0.0], [-1.0, 0.0, 0.0, 0.0]])
+    assert math.isclose(T.compute_effrank(two), 1.0, rel_tol=1e-6)
+
+    log_dir = os.path.join(str(tmp_path), 'simgcd', 'log', 'b_check')
+    argv = [
+        '--dataset_name', 'fake', '--batch_size', '16', '--num_workers', '0',
+        '--epochs', '4', '--lr', '0.05', '--print_freq', '1000', '--no_tqdm',
+        '--seed', '0', '--exact_log_dir', '--exp_root', str(tmp_path), '--exp_name', 'b_check',
+        '--kmeans_eval_freq', '2', '--final_kmeans_seeds', '0,1',
+        '--warmup_teacher_temp_epochs', '2', '--memax_weight', '2',
+        '--head_warmup_epochs', '1', '--bb_ramp_epochs', '2', '--bb_lr_scale', '0.2',
+    ]
+    log = _run_main(argv, log_dir)
+    assert '[MMF] Known Many=' in log
+
+    # B3: eval_history.jsonl
+    hist_path = os.path.join(log_dir, 'eval_history.jsonl')
+    assert os.path.isfile(hist_path)
+    lines = [json.loads(ln) for ln in open(hist_path, encoding='utf-8') if ln.strip()]
+    assert len(lines) == 4
+    assert [ln['epoch'] for ln in lines] == [0, 1, 2, 3]
+    assert [ln['phase'] for ln in lines] == ['frozen', 'ramp', 'full', 'full']
+    for ln in lines:
+        for field in ('epoch', 'phase', 'mult', 'lr_head', 'lr_bb', 'bb_rel_drift', 'du', 'test'):
+            assert field in ln
+        for sp in ('du', 'test'):
+            for h in ('head', 'global'):
+                assert h in ln[sp]
+                for mk in ('all', 'old', 'new') + MMF_KEYS:
+                    assert mk in ln[sp][h]
+    # K-means runs at ep0, ep2 (ep % 2 == 0) and ep3 (last epoch), NOT ep1
+    assert 'km_cls' in lines[0]['test'] and 'km_cls' not in lines[1]['test']
+    assert 'km_cls' in lines[2]['test'] and 'km_cls' in lines[3]['test']
+
+    # B2 & B4: final_metrics.json
+    fm = json.load(open(os.path.join(log_dir, 'final_metrics.json'), encoding='utf-8'))
+    assert fm['m1_version'] == 'simgcd-m1-v1'
+    assert fm['bb_rel_drift'] is not None and fm['bb_rel_drift'] > 0.0
+    assert 'definition' in fm['effrank']
+    assert fm['effrank']['du'] > 1.0 and fm['effrank']['test'] > 1.0
+    for sp in ('du', 'test'):
+        for h in ('head', 'global', 'km_cls'):
+            for mk in MMF_KEYS:
+                assert mk in fm['splits'][sp][h]
+
+    # B5: final_preds_{split}.npz has cls (float16) and uq
+    for sp in ('du', 'test'):
+        npz = np.load(os.path.join(log_dir, f'final_preds_{sp}.npz'))
+        assert 'cls' in npz and 'uq' in npz
+        assert npz['cls'].dtype == np.float16
+        assert npz['cls'].shape == (len(npz['targets']), DIM)
+        assert npz['uq'].shape == (len(npz['targets']),)
+
 
