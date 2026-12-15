@@ -60,7 +60,7 @@ def get_datasets(dataset_name, train_transform, test_transform, args):
         # simgcd-fix-v1: never train a balanced split under an "-imbN" run name.
         raise ValueError(
             f"--imb_ratio {args.imb_ratio} is not supported for dataset '{dataset_name}' in this repo "
-            f"(only cub and scars load data_uq_idxs_bacon splits). Drop --imb_ratio or add a loader.")
+            f"(only cub, scars, and imagenet_100 support LT splits). Drop --imb_ratio or add a loader.")
 
     datasets = get_dataset_f(**dataset_kwargs)
     # Set target transforms:

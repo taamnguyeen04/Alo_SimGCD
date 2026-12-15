@@ -26,7 +26,7 @@ from lpft import recipe_name  # noqa: E402
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
 
-NAME_RE = re.compile(r"^simgcd_(?P<ds>[a-z0-9]+)_(?P<cfg>.+)_(?P<split>imb\d+|ssb)_s(?P<seed>\d+)(?:_.*)?$")
+NAME_RE = re.compile(r"^simgcd_(?P<ds>[a-z0-9]+)_(?P<cfg>.+)_(?P<split>imb\d+|ssb|lt)_s(?P<seed>\d+)(?:_.*)?$")
 
 ACC_KEYS = (
     "all", "old", "new",

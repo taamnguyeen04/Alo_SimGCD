@@ -32,7 +32,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
-from kaggle_run_simgcd import CONFIG_MAPPING, IMB_SPLIT_DIR, RECIPES, map_dataset_name  # noqa: E402
+from kaggle_run_simgcd import CONFIG_MAPPING, FIXED_LT_DATASETS, IMB_SPLIT_DIR, RECIPES, map_dataset_name  # noqa: E402
 
 CODE_FILES = ["kaggle_run_simgcd.py", "train.py", "lpft.py", "model.py", "part_modules.py", "pseudo.py",
               "teacher.py", "backbone_adapter.py", "dist_est.py", "config.py"]
@@ -81,10 +81,16 @@ def build_bundle_b64(dataset, imb_ratio):
                         continue
                     p = Path(root) / f
                     add(p, p.relative_to(REPO).as_posix())
-        if imb_ratio is not None:
+        if imb_ratio is not None and dataset in IMB_SPLIT_DIR:
             split = REPO / "data_uq_idxs_bacon" / IMB_SPLIT_DIR[dataset].format(imb=imb_ratio)
             for p in sorted(split.iterdir()):
                 add(p, p.relative_to(REPO).as_posix())
+        if dataset == "imagenet_100":
+            sp_dir = REPO / "splits" / "imagenet100"
+            if sp_dir.is_dir():
+                for p in sorted(sp_dir.iterdir()):
+                    if p.is_file():
+                        add(p, p.relative_to(REPO).as_posix())
     raw = buf.getvalue()
     print(f"[bundle] {n} files, {len(raw) / 1024:.1f} KB zipped")
     return base64.b64encode(raw).decode("ascii")
@@ -123,11 +129,13 @@ def main():
     a = ap.parse_args()
 
     ds = map_dataset_name(a.dataset_name)
-    if a.imb_ratio is not None and ds not in IMB_SPLIT_DIR:
-        ap.error(f"--imb-ratio not wired for {ds} in this repo (only {sorted(IMB_SPLIT_DIR)})")
+    if a.imb_ratio is not None and ds not in IMB_SPLIT_DIR and ds not in FIXED_LT_DATASETS:
+        ap.error(f"--imb-ratio not wired for {ds} in this repo (only {sorted(set(IMB_SPLIT_DIR) | FIXED_LT_DATASETS)})")
     variant = a.config + ("_dg" if a.aux_detach_global else "") + ("_dp" if a.aux_detach_patches else "") \
         + ("_t" if a.use_momentum_teacher else "")
-    run_name = f"simgcd_{ds}_{variant}" + (f"_imb{a.imb_ratio}" if a.imb_ratio is not None else "_ssb") \
+    run_ds = ds.replace("_", "")
+    split_tag = f"_imb{a.imb_ratio}" if a.imb_ratio is not None else ("_lt" if ds in FIXED_LT_DATASETS else "_ssb")
+    run_name = f"simgcd_{run_ds}_{variant}{split_tag}" \
         + f"_s{a.seed}" + (f"_{a.recipe}" if a.recipe != "none" else "") \
         + (f"_{a.exp_name_suffix}" if a.exp_name_suffix else "")
     slug = run_name.lower().replace("_", "-")
@@ -186,6 +194,11 @@ sys.exit(subprocess.run(cmd).returncode)
         s = s.strip()
         if s and s not in sources:
             sources.append(s)
+    if ds == "imagenet_100":
+        in100_slug = "minhtmnguyntrn/imagenet100-cmc"
+        if in100_slug in sources:
+            sources.remove(in100_slug)
+        sources.insert(0, in100_slug)
     meta = {"id": f"{user}/{slug}", "title": run_name[:50], "code_file": "run_script.py",
             "language": "python", "kernel_type": "script", "is_private": "true",
             "enable_gpu": "true", "enable_tpu": "false", "enable_internet": "true",
@@ -193,8 +206,9 @@ sys.exit(subprocess.run(cmd).returncode)
     (staging / "kernel-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
     print("=" * 65)
-    print(f"Kernel   : {user}/{slug}\nRun      : {run_name}\nDataset  : {ds} "
-          f"({'imb' + str(a.imb_ratio) if a.imb_ratio is not None else 'balanced SSB'})\n"
+    split_desc = f"imb{a.imb_ratio}" if a.imb_ratio is not None else (
+        "fixed LT (BaCon .txt)" if ds in FIXED_LT_DATASETS else "balanced SSB")
+    print(f"Kernel   : {user}/{slug}\nRun      : {run_name}\nDataset  : {ds} ({split_desc})\n"
           f"Config   : {a.config} {CONFIG_MAPPING[a.config]}\n"
           f"Recipe   : {a.recipe} {RECIPES[a.recipe]}\nSources  : {sources}\nStaging  : {staging}")
     print("=" * 65)

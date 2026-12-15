@@ -53,7 +53,7 @@ def test_push_dry_run_builds_valid_kernel(args, tmp_path):
     ["--dataset-name", "cifar100", "--imb-ratio", "20", "--config", "Base"],     # imb not wired
     ["--dataset-name", "cub", "--imb-ratio", "7", "--config", "Base"],           # split missing
     ["--dataset-name", "cub", "--config", "Base", "--aux-detach-global"],        # detach without parts
-    ["--dataset-name", "imagenet100", "--config", "Base"],                       # not wired on Kaggle
+    ["--dataset-name", "herbarium19", "--config", "Base"],                       # not wired on Kaggle
 ])
 def test_push_refuses_bad_requests(args):
     assert _push(*args).returncode != 0
@@ -182,4 +182,94 @@ def test_collect_results_groups_by_recipe_and_mmf_effrank_drift(tmp_path):
     for col in ("recipe", "test_known_few", "test_novel_few", "du_known_few", "du_novel_few",
                 "test_effrank", "du_effrank", "bb_rel_drift"):
         assert col in parsed[0]
+
+
+@pytest.mark.parametrize("extra", [
+    ["--dataset-name", "imagenet100", "--config", "Base", "--recipe", "m1"],
+    ["--dataset-name", "imagenet_100", "--imb-ratio", "20", "--config", "Base"],
+])
+def test_push_dry_run_imagenet100_lt(extra, tmp_path):
+    import json
+    r = _push(*extra, "--seed", "0")
+    assert r.returncode == 0, r.stdout + r.stderr
+    staging = REPO / "build_kaggle_kernel"
+    meta = json.loads((staging / "kernel-metadata.json").read_text(encoding="utf-8"))
+    assert "minhtmnguyntrn/imagenet100-cmc" in meta["dataset_sources"]
+
+    script = (staging / "run_script.py").read_text(encoding="utf-8")
+    b64 = re.search(r'BUNDLE_B64 = """(.*?)"""', script, re.S).group(1)
+    with zipfile.ZipFile(io.BytesIO(base64.b64decode(b64))) as z:
+        names = set(z.namelist())
+        z.extractall(tmp_path)
+    assert "data/LT_dataset.py" in names
+    assert "splits/imagenet100/imageNet_100_LT_train_cmc.txt" in names
+    assert "splits/imagenet100/ImageNet_100_test_cmc.txt" in names
+
+    runner = [a for a in re.search(r"cmd = \[sys.executable\] \+ (\[.*\])", script).group(1)
+              .strip("[]").replace('"', "").split(", ")]
+    v = subprocess.run([sys.executable, str(tmp_path / runner[0]), *runner[1:], "--dry-run"],
+                       cwd=str(tmp_path), capture_output=True, text=True)
+    assert v.returncode == 0, v.stdout + v.stderr
+    assert "--dataset_name imagenet_100" in v.stdout
+    assert "--memax_weight 1.0" in v.stdout
+
+
+def test_locate_imagenet100_unifies_parts(tmp_path, monkeypatch):
+    monkeypatch.setattr(R, "WORK", tmp_path / "work")
+    inp = tmp_path / "input" / "imagenet100-cmc"
+    for part in range(1, 6):
+        syn = f"n{part:08d}"
+        _touch(inp / f"imagenet100_cmc_train_part{part:02d}" / "train" / syn / f"{syn}_000000.jpg")
+        _touch(inp / f"imagenet100_cmc_val_part{part:02d}" / "val" / syn / f"{syn}_000000.jpg")
+    _touch(inp / "imageNet_100_LT_train_cmc.txt", "train/n00000001/n00000001_000000.jpg 0\n")
+
+    dirs, files = R.scan_roots([tmp_path / "input"])
+    root = R.locate_imagenet100(dirs, files)
+    assert root == tmp_path / "work" / "data" / "imagenet100"
+    for part in range(1, 6):
+        syn = f"n{part:08d}"
+        assert (root / "train" / syn / f"{syn}_000000.jpg").is_file()
+        assert (root / "val" / syn / f"{syn}_000000.jpg").is_file()
+    assert (root / "imageNet_100_LT_train_cmc.txt").is_file()
+
+
+def test_imagenet100_lt_loader_protocol_and_rng_isolation(tmp_path, monkeypatch):
+    import numpy as np
+    import torch
+    from types import SimpleNamespace
+    from data.get_datasets import get_class_splits, get_datasets
+    from util.cluster_and_log_utils import set_args_mmf
+
+    monkeypatch.setenv("SIMGCD_IMAGENET_ROOT", str(tmp_path))
+    # Verify training RNG is preserved across fixed BaCon split_seed=416
+    np.random.seed(123)
+    torch.manual_seed(123)
+    exp_np = np.random.rand()
+    exp_th = torch.rand(1).item()
+
+    np.random.seed(123)
+    torch.manual_seed(123)
+    args = SimpleNamespace(dataset_name="imagenet_100", imb_ratio=20, prop_train_labels=0.5, use_ssb_splits=True)
+    args = get_class_splits(args)
+    args.num_labeled_classes = len(args.train_classes)
+    args.num_unlabeled_classes = len(args.unlabeled_classes)
+    tr, te, unl_t, dsets = get_datasets("imagenet_100", "train_tf", "test_tf", args)
+
+    assert np.random.rand() == exp_np
+    assert torch.rand(1).item() == exp_th
+
+    lab, unl = dsets["train_labelled"], dsets["train_unlabelled"]
+    assert len(lab) == 3166 and len(unl) == 9039 and len(lab) + len(unl) == 12205
+    assert len(te) == 5000
+    assert len(set(lab.uq_idxs) & set(unl.uq_idxs)) == 0
+    assert set(lab.targets) == set(range(50))
+    assert set(unl.targets) == set(range(100))
+    counts = np.bincount(lab.targets + unl.targets, minlength=100)
+    assert int(counts.min()) == 6 and int(counts.max()) == 1280
+    assert unl_t.transform == "test_tf" and lab.transform == "train_tf"
+
+    set_args_mmf(args, SimpleNamespace(dataset=tr))
+    assert len(args.known_many_cls) == 16 and len(args.known_median_cls) == 18 and len(args.known_few_cls) == 16
+    assert len(args.unknown_many_cls) == 16 and len(args.unknown_median_cls) == 18 and len(args.unknown_few_cls) == 16
+
 

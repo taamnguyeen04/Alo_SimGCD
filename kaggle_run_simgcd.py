@@ -38,13 +38,19 @@ _DATASET_ALIASES = {
     "air": "aircraft", "aircraft": "aircraft", "fgvc_aircraft": "aircraft",
     "cifar100": "cifar100", "cifar-100": "cifar100",
     "cifar10": "cifar10", "cifar-10": "cifar10",
+    "imagenet": "imagenet_100", "imagenet100": "imagenet_100",
+    "imagenet-100": "imagenet_100", "imagenet_100": "imagenet_100",
 }
 # Official SimGCD memax weights (scripts/run_*.sh)
-MEMAX = {"cub": 2.0, "scars": 1.0, "aircraft": 1.0, "cifar100": 4.0, "cifar10": 1.0}
+MEMAX = {"cub": 2.0, "scars": 1.0, "aircraft": 1.0, "cifar100": 4.0, "cifar10": 1.0,
+         "imagenet_100": 1.0}
 # Datasets whose loader reads data_uq_idxs_bacon long-tail splits in THIS repo
 IMB_SPLIT_DIR = {"cub": "cub200_k100_imb{imb}", "scars": "cars196_k98_imb{imb}"}
+# Datasets with fixed long-tail split files (e.g. splits/imagenet100/*.txt; --imb-ratio optional)
+FIXED_LT_DATASETS = {"imagenet_100"}
 ENV_VAR = {"cub": "SIMGCD_CUB_ROOT", "scars": "SIMGCD_SCARS_ROOT", "aircraft": "SIMGCD_AIRCRAFT_ROOT",
-           "cifar100": "SIMGCD_CIFAR100_ROOT", "cifar10": "SIMGCD_CIFAR10_ROOT"}
+           "cifar100": "SIMGCD_CIFAR100_ROOT", "cifar10": "SIMGCD_CIFAR10_ROOT",
+           "imagenet_100": "SIMGCD_IMAGENET_ROOT"}
 
 # Paper configurations (names identical to BaCon's CONFIG_MAPPING) + controls.
 PSEUDO_FLAGS = ["--enable_pseudo_labeling", "--pseudo_mode", "1", "--enable_novel_pseudo"]
@@ -200,10 +206,78 @@ def locate_cifar(folder):
     return _f
 
 
+_SYNSET_RE = re.compile(r"^n\d+$")
+
+
+def locate_imagenet100(dirs, files):
+    """Locate ImageNet-100 or unify multi-part Kaggle layout (minhtmnguyntrn/imagenet100-cmc).
+
+    If a single parent already contains complete train/ (>=100 synsets) and val/
+    (>=100 synsets), returns it directly. Otherwise symlinks all discovered
+    train/<synset> and val/<synset> across part01..05 into
+    <WORK>/data/imagenet100/{train,val}/<synset>.
+    """
+    train_dirs = []
+    val_dirs = []
+    for d in _shallowest(dirs):
+        if d.name not in ("train", "val"):
+            continue
+        try:
+            syns = [c for c in d.iterdir() if c.is_dir() and _SYNSET_RE.match(c.name)]
+        except OSError:
+            continue
+        if not syns:
+            continue
+        if d.name == "train":
+            train_dirs.append((d, syns))
+        else:
+            val_dirs.append((d, syns))
+
+    # Fast path: single already-unified root with all 100 train + 100 val synsets
+    val_by_parent = {d.parent: syns for d, syns in val_dirs}
+    for d, t_syns in train_dirs:
+        v_syns = val_by_parent.get(d.parent, [])
+        if len(t_syns) >= 100 and len(v_syns) >= 100:
+            return d.parent
+
+    if not train_dirs or not val_dirs:
+        return None
+
+    unified = WORK / "data" / "imagenet100"
+    n_train = n_val = 0
+    for d, syns in train_dirs:
+        for syn in syns:
+            dst = unified / "train" / syn.name
+            if not (dst.is_symlink() or dst.exists()):
+                _link(syn, dst)
+                n_train += 1
+    for d, syns in val_dirs:
+        for syn in syns:
+            dst = unified / "val" / syn.name
+            if not (dst.is_symlink() or dst.exists()):
+                _link(syn, dst)
+                n_val += 1
+
+    # Also link split .txt files from dataset if present as fallback
+    for f in files:
+        if f.name in ("imageNet_100_LT_train_cmc.txt", "ImageNet_100_test_cmc.txt",
+                      "imageNet_100_LT_train.txt", "ImageNet_100_test.txt"):
+            _link(f, unified / f.name)
+
+    tot_tr = sum(1 for c in (unified / "train").iterdir() if c.is_dir()) if (unified / "train").is_dir() else 0
+    tot_va = sum(1 for c in (unified / "val").iterdir() if c.is_dir()) if (unified / "val").is_dir() else 0
+    if tot_tr > 0 and tot_va > 0:
+        print(f"[data-locate] unified ImageNet-100 at {unified} "
+              f"(train={tot_tr} synsets, val={tot_va} synsets; linked +{n_train}/+{n_val})", flush=True)
+        return unified
+    return None
+
+
 FINDERS = {"cub": locate_cub, "scars": locate_scars, "aircraft": locate_aircraft,
-           "cifar100": locate_cifar("cifar-100-python"), "cifar10": locate_cifar("cifar-10-batches-py")}
+           "cifar100": locate_cifar("cifar-100-python"), "cifar10": locate_cifar("cifar-10-batches-py"),
+           "imagenet_100": locate_imagenet100}
 _HINTS = {"cub": ("cub", "bird"), "scars": ("car",), "aircraft": ("aircraft", "fgvc"),
-          "cifar100": ("cifar",), "cifar10": ("cifar",)}
+          "cifar100": ("cifar",), "cifar10": ("cifar",), "imagenet_100": ("imagenet",)}
 
 
 def maybe_extract_archives(dataset, files):
@@ -308,14 +382,20 @@ def validate(cmd, bundle_root, a):
     bad = [c for c in cmd if c.startswith("--") and c not in known]
     if bad:
         raise SystemExit(f"[runner] unknown train.py flags: {bad}")
-    if a.imb_ratio is not None:
+    if a.imb_ratio is not None and a.dataset_name not in FIXED_LT_DATASETS:
         tpl = IMB_SPLIT_DIR.get(a.dataset_name)
         if tpl is None:
             raise SystemExit(f"[runner] --imb-ratio is not wired for {a.dataset_name} in this repo "
-                             "(only cub, scars). Refusing to train a balanced split under an imb name.")
+                             "(only cub, scars, imagenet_100). Refusing to train a balanced split under an imb name.")
         split_dir = bundle_root / "data_uq_idxs_bacon" / tpl.format(imb=a.imb_ratio)
         if not split_dir.is_dir():
             raise SystemExit(f"[runner] missing split dir {split_dir} in the bundle")
+    if a.dataset_name == "imagenet_100":
+        sp_dir = bundle_root / "splits" / "imagenet100"
+        if not ((sp_dir / "imageNet_100_LT_train_cmc.txt").is_file()
+                or (sp_dir / "imageNet_100_LT_train.txt").is_file()):
+            print("[runner] WARN: splits/imagenet100/*.txt not in bundle; relying on /kaggle/input/imagenet100-cmc/",
+                  flush=True)
     if ("--aux_detach_global" in cmd or "--aux_detach_patches" in cmd) and "--use_parts" not in cmd:
         raise SystemExit("[runner] --aux-detach-* needs a parts config (Prototype*/Full*)")
 

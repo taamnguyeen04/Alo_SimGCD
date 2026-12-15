@@ -1,11 +1,16 @@
-import torchvision
-import numpy as np
-
 import os
-
+import random
 from copy import deepcopy
-from data.data_utils import subsample_instances
+
+import numpy as np
+import torch
+import torchvision
+
 from config import imagenet_root
+from data.LT_dataset import LT_Dataset
+from data.data_utils import subsample_instances
+
+_REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class ImageNetBase(torchvision.datasets.ImageFolder):
@@ -36,9 +41,6 @@ def subsample_dataset(dataset, idxs):
         samples_.append(dataset.samples[i])
     dataset.samples = samples_
 
-    # dataset.imgs = [x for i, x in enumerate(dataset.imgs) if i in idxs]
-    # dataset.samples = [x for i, x in enumerate(dataset.samples) if i in idxs]
-
     dataset.targets = np.array(dataset.targets)[idxs].tolist()
     dataset.uq_idxs = dataset.uq_idxs[idxs]
 
@@ -57,6 +59,79 @@ def subsample_classes(dataset, include_classes=list(range(1000))):
     dataset.target_transform = lambda x: target_xform_dict[x]
 
     return dataset
+
+
+def _subsample_lt_dataset(dataset, idxs):
+    """BaCon-parity subsample for LT_Dataset (preserves img_path, targets, uq_idxs)."""
+    dataset.img_path = [dataset.img_path[i] for i in idxs]
+    dataset.targets = np.asarray(dataset.targets)[idxs].tolist()
+    dataset.uq_idxs = dataset.uq_idxs[idxs]
+    return dataset
+
+
+def _subsample_lt_classes(dataset, include_classes):
+    include_set = set(include_classes)
+    cls_idxs = [x for x, t in enumerate(dataset.targets) if t in include_set]
+    return _subsample_lt_dataset(dataset, cls_idxs)
+
+
+def _concat_lt_datasets(parts):
+    """Merge LT_Dataset parts into a single LT_Dataset in exact order.
+
+    Matches torch.utils.data.ConcatDataset([p0, p1]) sample-for-sample while
+    keeping .transform and .target_transform directly assignable (required by
+    SimGCD's get_datasets / pseudo / MMF evaluation helpers).
+    """
+    merged = LT_Dataset(
+        root=parts[0].root,
+        txt=None,
+        transform=parts[0].transform,
+        target_transform=parts[0].target_transform,
+    )
+    merged.img_path = [p for ds in parts for p in ds.img_path]
+    merged.targets = [int(t) for ds in parts for t in ds.targets]
+    merged.uq_idxs = np.concatenate([ds.uq_idxs for ds in parts])
+    return merged
+
+
+def resolve_imagenet100_split_txts(root):
+    """Locate BaCon ImageNet-100 LT train/test .txt files (CMC .jpg or standard .JPEG)."""
+    is_cmc = (
+        (root and os.path.exists(os.path.join(root, 'train', 'n02869837', 'n02869837_000000.jpg')))
+        or not (root and os.path.exists(os.path.join(root, 'train', 'n02869837', 'n02869837_7193.JPEG')))
+    )
+    train_names = (
+        ('imageNet_100_LT_train_cmc.txt', 'imageNet_100_LT_train.txt')
+        if is_cmc else
+        ('imageNet_100_LT_train.txt', 'imageNet_100_LT_train_cmc.txt')
+    )
+    test_names = (
+        ('ImageNet_100_test_cmc.txt', 'ImageNet_100_test.txt')
+        if is_cmc else
+        ('ImageNet_100_test.txt', 'ImageNet_100_test_cmc.txt')
+    )
+    search_dirs = [
+        os.path.join(_REPO_ROOT, 'splits', 'imagenet100'),
+        os.path.join('splits', 'imagenet100'),
+    ]
+    env_splits = os.environ.get('SIMGCD_IMAGENET_SPLITS')
+    if env_splits:
+        search_dirs.append(env_splits)
+    if root:
+        search_dirs.append(root)
+    search_dirs.append('/kaggle/input/imagenet100-cmc')
+
+    def _find(candidates):
+        for fname in candidates:
+            for d in search_dirs:
+                p = os.path.join(d, fname)
+                if os.path.isfile(p):
+                    return p
+        raise FileNotFoundError(
+            f'Could not find ImageNet-100 split file ({candidates}) in {search_dirs}'
+        )
+
+    return _find(train_names), _find(test_names)
 
 
 def get_train_val_indices(train_dataset, val_split=0.2):
@@ -79,68 +154,79 @@ def get_train_val_indices(train_dataset, val_split=0.2):
     return train_idxs, val_idxs
 
 
-def get_imagenet_100_datasets(train_transform, test_transform, train_classes=range(80),
-                           prop_train_labels=0.8, split_train_val=False, seed=0):
+def get_imagenet_100_datasets(train_transform, test_transform, train_classes=range(50),
+                              prop_train_labels=0.5, split_train_val=False, seed=0,
+                              imb_ratio=None):
+    """ImageNet-100 Long-Tail loader matching BaCon's protocol 100%.
 
-    np.random.seed(seed)
+    Uses BaCon's fixed split files (splits/imagenet100/imageNet_100_LT_train_cmc.txt:
+    12,205 LT train images, 100 classes; ImageNet_100_test_cmc.txt: 5,000 balanced
+    test images), 50 Known (0..49) / 50 Novel (50..99), anno_ratio=50, split seed=416.
+    RNG states are saved and restored around the fixed split seed so training seeds
+    (0, 1, 2, ...) remain independent.
+    """
+    root = os.environ.get('SIMGCD_IMAGENET_ROOT') or imagenet_root
+    txt_path, test_txt_path = resolve_imagenet100_split_txts(root)
 
-    # Subsample imagenet dataset initially to include 100 classes
-    subsampled_100_classes = np.random.choice(range(1000), size=(100,), replace=False)
-    subsampled_100_classes = np.sort(subsampled_100_classes)
-    print(f'Constructing ImageNet-100 dataset from the following classes: {subsampled_100_classes.tolist()}')
-    cls_map = {i: j for i, j in zip(subsampled_100_classes, range(100))}
+    total_class = 100
+    anno_ratio = 50
+    split_seed = 416
 
-    # Init entire training set
-    imagenet_training_set = ImageNetBase(root=os.path.join(imagenet_root, 'train'), transform=train_transform)
-    whole_training_set = subsample_classes(imagenet_training_set, include_classes=subsampled_100_classes)
-
-    # Reset dataset
-    whole_training_set.samples = [(s[0], cls_map[s[1]]) for s in whole_training_set.samples]
-    whole_training_set.targets = [s[1] for s in whole_training_set.samples]
-    whole_training_set.uq_idxs = np.array(range(len(whole_training_set)))
+    whole_training_set = LT_Dataset(root=root, txt=txt_path, transform=train_transform)
     whole_training_set.target_transform = None
 
-    # Get labelled training set which has subsampled classes, then subsample some indices from that
-    train_dataset_labelled = subsample_classes(deepcopy(whole_training_set), include_classes=train_classes)
-    subsample_indices = subsample_instances(train_dataset_labelled, prop_indices_to_subsample=prop_train_labels)
-    train_dataset_labelled = subsample_dataset(train_dataset_labelled, subsample_indices)
+    known_classes_list = list(train_classes)
+    unknown_classes_list = list(range(len(known_classes_list), total_class))
+    whole_known_classes_set = _subsample_lt_classes(deepcopy(whole_training_set), known_classes_list)
 
-    # Split into training and validation sets
-    train_idxs, val_idxs = get_train_val_indices(train_dataset_labelled)
-    train_dataset_labelled_split = subsample_dataset(deepcopy(train_dataset_labelled), train_idxs)
-    val_dataset_labelled_split = subsample_dataset(deepcopy(train_dataset_labelled), val_idxs)
-    val_dataset_labelled_split.transform = test_transform
+    # Save RNG states so fixed BaCon split_seed=416 does not overwrite training seed
+    py_state = random.getstate()
+    np_state = np.random.get_state()
+    torch_state = torch.get_rng_state()
+    cuda_state = torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None
+    try:
+        torch.manual_seed(split_seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed(split_seed)
+            torch.cuda.manual_seed_all(split_seed)
+        np.random.seed(split_seed)
 
-    # Get unlabelled data
-    unlabelled_indices = set(whole_training_set.uq_idxs) - set(train_dataset_labelled.uq_idxs)
-    train_dataset_unlabelled = subsample_dataset(deepcopy(whole_training_set), np.array(list(unlabelled_indices)))
+        labeled_known_idxs = []
+        unlabeled_known_idxs = []
+        known_targets_arr = np.asarray(whole_known_classes_set.targets)
+        for cls in np.unique(known_targets_arr):
+            cls_idxs = np.where(known_targets_arr == cls)[0]
+            v_ = np.random.choice(cls_idxs, replace=False,
+                                  size=(int((1 - anno_ratio / 100) * len(cls_idxs)),))
+            t_ = [x for x in cls_idxs if x not in v_]
+            labeled_known_idxs.extend(t_)
+            unlabeled_known_idxs.extend(v_)
+    finally:
+        random.setstate(py_state)
+        np.random.set_state(np_state)
+        torch.set_rng_state(torch_state)
+        if cuda_state is not None:
+            torch.cuda.set_rng_state_all(cuda_state)
 
-    # Get test set for all classes
-    test_dataset = ImageNetBase(root=os.path.join(imagenet_root, 'val'), transform=test_transform)
-    test_dataset = subsample_classes(test_dataset, include_classes=subsampled_100_classes)
+    lt_labeled_known_dataset = _subsample_lt_dataset(deepcopy(whole_known_classes_set), labeled_known_idxs)
+    lt_unlabeled_known_dataset = _subsample_lt_dataset(deepcopy(whole_known_classes_set), unlabeled_known_idxs)
+    lt_unlabeled_unknown_dataset = _subsample_lt_classes(deepcopy(whole_training_set), unknown_classes_list)
 
-    # Reset test set
-    test_dataset.samples = [(s[0], cls_map[s[1]]) for s in test_dataset.samples]
-    test_dataset.targets = [s[1] for s in test_dataset.samples]
-    test_dataset.uq_idxs = np.array(range(len(test_dataset)))
-    test_dataset.target_transform = None
+    test_dataset = LT_Dataset(root=root, txt=test_txt_path, transform=test_transform)
 
-    # Either split train into train and val or use test set as val
-    train_dataset_labelled = train_dataset_labelled_split if split_train_val else train_dataset_labelled
-    val_dataset_labelled = val_dataset_labelled_split if split_train_val else None
+    train_dataset_labelled = lt_labeled_known_dataset
+    train_dataset_unlabelled = _concat_lt_datasets([lt_unlabeled_known_dataset, lt_unlabeled_unknown_dataset])
 
-    all_datasets = {
+    return {
         'train_labelled': train_dataset_labelled,
         'train_unlabelled': train_dataset_unlabelled,
-        'val': val_dataset_labelled,
+        'val': None,
         'test': test_dataset,
     }
 
-    return all_datasets
-
 
 def get_imagenet_1k_datasets(train_transform, test_transform, train_classes=range(500),
-                           prop_train_labels=0.5, split_train_val=False, seed=0):
+                             prop_train_labels=0.5, split_train_val=False, seed=0):
 
     np.random.seed(seed)
 
@@ -179,11 +265,10 @@ def get_imagenet_1k_datasets(train_transform, test_transform, train_classes=rang
     return all_datasets
 
 
-
 if __name__ == '__main__':
 
     x = get_imagenet_100_datasets(None, None, split_train_val=False,
-                               train_classes=range(50), prop_train_labels=0.5)
+                                  train_classes=range(50), prop_train_labels=0.5)
 
     print('Printing lens...')
     for k, v in x.items():
@@ -196,6 +281,6 @@ if __name__ == '__main__':
     print(len(set(x['train_labelled'].uq_idxs)) + len(set(x['train_unlabelled'].uq_idxs)))
 
     print(f'Num Labelled Classes: {len(set(x["train_labelled"].targets))}')
-    print(f'Num Unabelled Classes: {len(set(x["train_unlabelled"].targets))}')
+    print(f'Num Unlabelled Classes: {len(set(x["train_unlabelled"].targets))}')
     print(f'Len labelled set: {len(x["train_labelled"])}')
     print(f'Len unlabelled set: {len(x["train_unlabelled"])}')
