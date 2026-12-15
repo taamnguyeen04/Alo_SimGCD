@@ -23,6 +23,7 @@ AdaPart modules need no change. Patch count differs (196 for /16 vs 256 for
 /14 at 224px) but all consumers are agnostic to ``N``.
 """
 
+import os
 import re
 
 import torch
@@ -44,20 +45,47 @@ _BACKBONE_SPECS = {
 }
 
 
+_REPO_ENV_VARS = ("SIMGCD_DINO_REPO", "BACON_DINO_REPO", "PROTOTAIL_DINO_REPO", "DINO_REPO")
+_WEIGHTS_ENV_VARS = ("SIMGCD_DINO_WEIGHTS", "BACON_DINO_WEIGHTS", "PROTOTAIL_DINO_WEIGHTS", "DINO_WEIGHTS")
+
+
+def _first_env(names):
+    for n in names:
+        v = os.environ.get(n)
+        if v:
+            return v
+    return None
+
+
 def load_backbone(name="dinov2_vitb14", pretrained=True):
     """Load a ViT backbone from torch.hub.
 
-    Args:
-        name: one of ``SUPPORTED_BACKBONES``.
-        pretrained: pass through to the hub entrypoint (DINOv2 only;
-            DINOv1 hub always loads pretrained weights).
+    Offline route (Kaggle without Internet, same env names as BaCon):
+      SIMGCD_DINO_REPO / BACON_DINO_REPO  = dir with the dinov2 hubconf.py
+      SIMGCD_DINO_WEIGHTS / BACON_DINO_WEIGHTS = dinov2_vitb14_pretrain.pth
+    With only the repo set, weights are downloaded by the hub entrypoint.
+    Without env vars: plain torch.hub (needs Internet).
     """
     if name not in _HUB_REPO:
         raise ValueError(f"Unknown backbone {name!r}. Choose from {SUPPORTED_BACKBONES}")
     repo, entry = _HUB_REPO[name]
+    local_repo = _first_env(_REPO_ENV_VARS)
+    local_weights = _first_env(_WEIGHTS_ENV_VARS)
+    if local_repo and name.startswith("dinov2_") and os.path.isfile(os.path.join(local_repo, "hubconf.py")):
+        use_file = bool(local_weights) and os.path.isfile(local_weights) and \
+            os.path.basename(local_weights).startswith(entry)
+        model = torch.hub.load(local_repo, entry, source="local",
+                               pretrained=(pretrained and not use_file))
+        if pretrained and use_file:
+            state = torch.load(local_weights, map_location="cpu")
+            model.load_state_dict(state, strict=True)
+            print(f"[backbone] {name} offline: repo={local_repo} weights={local_weights}", flush=True)
+        else:
+            print(f"[backbone] {name} offline repo={local_repo} (weights via hub entrypoint)", flush=True)
+        return model
     if name.startswith("dinov2_"):
-        return torch.hub.load(repo, entry, pretrained=pretrained)
-    return torch.hub.load(repo, entry)
+        return torch.hub.load(repo, entry, pretrained=pretrained, trust_repo=True)
+    return torch.hub.load(repo, entry, trust_repo=True)
 
 
 def backbone_spec(name):
@@ -133,29 +161,22 @@ def forward_backbone_tokens(backbone, images, grad_from_block=0):
     return cls, patches, x
 
 
-_BLOCK_IDX_RE = re.compile(r"\.(\d+)(?=\.|$)")
+_BLOCK_IDX_RE = re.compile(r"(?:^|\.)blocks?\.(\d+)(?:\.(\d+))?(?=\.|$)")
 
 
 def parse_block_index(param_name):
     """Return the transformer block index for a param name, or None.
 
     Handles ``block.11.*`` (old filter style), ``blocks.11.*`` (v1/v2 flat)
-    and ``blocks.<chunk>.<i>.*`` (v2 chunked: the real block index is the
-    position inside the chunk, i.e. the last numeric index).
-
-    Only numeric path components (``.11.``) are considered, so names like
-    ``blocks.3.norm1.weight`` correctly yield 3 (``norm1`` has no leading
-    dot and is ignored).
+    and ``blocks.<chunk>.<i>.*`` (v2 chunked: two consecutive numeric
+    components, the block is the second). Numeric names deeper inside the
+    block (e.g. an nn.Sequential ``mlp.0``) are ignored — the previous
+    "last numeric component" rule mis-read those (simgcd-fix-v1).
     """
-    if "block" not in param_name:
+    m = _BLOCK_IDX_RE.search(param_name)
+    if not m:
         return None
-    matches = _BLOCK_IDX_RE.findall(param_name)
-    if not matches:
-        return None
-    try:
-        return int(matches[-1])
-    except ValueError:
-        return None
+    return int(m.group(2)) if m.group(2) is not None else int(m.group(1))
 
 
 def is_late_block_param(param_name, late_index=11):

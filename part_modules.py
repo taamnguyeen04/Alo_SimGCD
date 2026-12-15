@@ -1,23 +1,26 @@
-"""AdaPart ported from BaCon (generality track, plansimgcd.md Step 4).
+"""ProtoTail part branch for SimGCD (ported from BaCon/model/part_modules.py).
 
-Credit: LatentPartModule / PartPrototypeBank / gate-reg loss mirror
-BaCon/model/part_modules.py (same math, same defaults). SimGCD-specific part
-is PartFusedModel below.
+Same math and defaults as the BaCon v1 implementation (branch prototail_v1,
+commit 8fc987f): latent slots, class x slot prototype bank (EMA buffers),
+class-specific gates, gate binarization loss and the tail-aware
+(distribution-adaptive) capacity loss.
 
-DESIGN (fused-logits, single-branch — cleaner than BaCon's dual branch):
-SimGCD evaluates by argmax LOGITS (no KMeans), so fused logits
-(global + lambda * part) replace the logits EVERYWHERE — cls_loss, distill
-loss, me_max and test() argmax — with zero changes to those call sites:
-PartFusedModel.forward(images) returns (proj, fused_logits) with the exact
-DINOHead-student signature. Contrastive branch (proj from CLS) is untouched.
+DESIGN (auxiliary formulation, current code):
+  * Native SimGCD losses (cls CE, self-distillation, me-max, SupCon, InfoNCE)
+    run on the GLOBAL logits (projector output), exactly like plain SimGCD.
+  * The part branch only adds an auxiliary fused CE on labeled samples:
+        fused = global + part_lambda * g_part
+  * Tail-aware capacity: gate sum per class is pulled toward a target
+    M_c in [1, M] that grows with the estimated class frequency pi_hat
+    (compute_target_capacity / compute_dist_adaptive_gate_loss), exactly as
+    in BaCon. pi_hat comes from dist_est.py (K-means cluster sizes).
 
-Deliberate v1 scope notes:
-- No spatial-diversity loss (BaCon default OFF: harmful, see Row4_NoSpatial).
-- No distribution-adaptive gating (needs dist_est, which SimGCD lacks);
-  gate_reg (binarize + keep >=1 slot) is the only gate loss. Revisit if gates
-  all saturate open.
-- Late-backbone params live in BOTH the main optimizer and optimizer_part
-  (mirrors BaCon's dead-gradient fix; remove that param group to ablate).
+Gradient channels of the auxiliary fused CE (see v7 diagnosis, P1):
+  * detach_global=False (default, v1-faithful): the fused CE also trains the
+    global head + backbone with extra Known-class CE ("dlogit" channel).
+  * detach_patches=False (default, v1-faithful): slot gradients flow into the
+    last ViT block through the patch tokens ("dpatch" channel).
+  Set either flag to cut that channel (ablation / v7-style plugin).
 """
 
 import math
@@ -96,48 +99,72 @@ class PartPrototypeBank(nn.Module):
 
 
 def compute_gate_reg_loss(a, M_min=1.0, lambda_bound=0.05):
-    """Binarize gates + keep >= M_min slots open per class."""
+    """Binarize gates + keep >= M_min slots open per class (BaCon, same math)."""
     loss_bin = (a * (1 - a)).mean()
     loss_bound = F.relu(M_min - a.sum(dim=-1)).mean()
     return loss_bin + lambda_bound * loss_bound, loss_bin, loss_bound
 
 
+def compute_target_capacity(pi_hat, M):
+    """Tail-aware target capacity (BaCon, same math).
+
+    pi_hat: (C,) estimated class frequencies (counts are fine: only log-ratios
+    matter). Returns M_c in [1, M]: rarest class -> 1 slot, most frequent -> M.
+    """
+    pi_hat = pi_hat.float()
+    pi_min = pi_hat.min()
+    pi_max = pi_hat.max()
+    if pi_max <= pi_min:
+        return torch.ones_like(pi_hat) * M
+    log_pi = torch.log(pi_hat + 1e-8)
+    log_min = torch.log(pi_min + 1e-8)
+    log_max = torch.log(pi_max + 1e-8)
+    ratio = (log_pi - log_min) / (log_max - log_min + 1e-8)
+    M_c = 1.0 + (M - 1.0) * ratio
+    return torch.clamp(M_c, 1.0, float(M))
+
+
+def compute_dist_adaptive_gate_loss(a, M_c_target):
+    """MSE between per-class open-slot count and its tail-aware target."""
+    return F.mse_loss(a.sum(dim=-1), M_c_target.to(a.device, a.dtype))
+
+
 class PartFusedModel(nn.Module):
     """Drop-in replacement for nn.Sequential(backbone, projector).
 
-    forward(images) -> (proj, fused_logits) where
-      fused = global_logits + part_lambda * g_part.
-    Also stashes detached r_norm (self.last_r_norm) for prototype EMA in train()
-    and the global branch (self.last_global_logits) for the AUXILIARY
-    formulation: native SimGCD losses (CE/distill/me_max) run on global,
-    parts only add an auxiliary fused CE (see train.py).
-    Submodules (part queries/gates/prototypes) ride inside student.state_dict()
-    automatically, so checkpoints need no format change (load old ones with
-    strict=False).
+    forward(images) -> (proj, fused_logits) with
+      fused = global_logits(.detach() if detach_global) + part_lambda * g_part.
+    Stashes (all from the SAME forward, read by train()/test() in the same
+    iteration):
+      last_global_logits : WITH grad (native SimGCD losses run on it)
+      last_r_norm        : detached slots (prototype EMA, K-means eval feature)
+      last_cls           : detached CLS (K-means eval feature, dist_est)
+    Part queries / gates / prototypes live in state_dict(), so checkpoints
+    need no format change (old ones load with strict=False).
     """
 
-    def __init__(self, backbone, projector, part_module, part_bank, part_lambda=0.5):
+    def __init__(self, backbone, projector, part_module, part_bank, part_lambda=0.5,
+                 detach_global=False, detach_patches=False):
         super().__init__()
         self.backbone = backbone
         self.projector = projector
         self.part_module = part_module
         self.part_bank = part_bank
         self.part_lambda = part_lambda
+        self.detach_global = bool(detach_global)
+        self.detach_patches = bool(detach_patches)
         self.last_r_norm = None
-        # WITH-grad stash, read by train() in the SAME iteration only:
-        # native losses run on this global branch under AUX formulation.
         self.last_global_logits = None
-        # Detached CLS stash for the kmeans-feat eval head (Option B):
-        # norm([z_cls || gate-weighted r_pool]) — no second forward in test().
         self.last_cls = None
 
     def forward(self, images):
         from backbone_adapter import forward_backbone_tokens
         cls, patches, _ = forward_backbone_tokens(self.backbone, images)
         proj, global_logits = self.projector(cls)
-        r_norm, _ = self.part_module(patches)
+        r_norm, _ = self.part_module(patches.detach() if self.detach_patches else patches)
         g_part, _, _ = self.part_bank(r_norm)
-        fused = global_logits + self.part_lambda * g_part
+        g_glob = global_logits.detach() if self.detach_global else global_logits
+        fused = g_glob + self.part_lambda * g_part
         self.last_r_norm = r_norm.detach()
         self.last_global_logits = global_logits
         self.last_cls = cls.detach()

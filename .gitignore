@@ -1,2 +1,6 @@
 __pycache__
 dev_outputs
+# simgcd-fix-v1
+build_kaggle_kernel/
+outputs/
+kaggle_out/

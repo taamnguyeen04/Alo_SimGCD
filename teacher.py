@@ -17,8 +17,8 @@ EMA copy of the student's global path (backbone + projector):
 
 v1 scope notes:
 - Teacher is eval-mode + requires_grad=False forever; no optimizer touches it.
-- Teacher is NOT saved in checkpoints (same as BaCon); train.py __main__ has
-  no resume path anyway (only warmup_model_dir for the backbone).
+- simgcd-fix-v1: the teacher state IS saved in model.pt and restored by
+  --resume (it used to be rebuilt from the student, losing the EMA).
 - novel-EMA / gate / me_max logic untouched.
 """
 
@@ -50,9 +50,10 @@ def _build_teacher(student, args, device=None):
     are the LIVE student params the teacher tracks.
 
     Default (correct with --use_parts): backbone+projector only, part modules
-    stay student-side like BaCon. train.py distills student GLOBAL logits
-    (PartFusedModel.last_global_logits) against this teacher, so the loss is
-    matched global-vs-global; cls_loss/me_max/test stay on fused logits.
+    stay student-side like BaCon. train.py runs ALL native SimGCD losses
+    (cls CE, distill, me-max) on the student GLOBAL logits
+    (PartFusedModel.last_global_logits), so distillation is matched
+    global-vs-global; parts only add the auxiliary fused CE.
 
     --teacher_fused (DEPRECATED, do not use): deepcopies the whole fused
     model. WRONG because PartPrototypeBank.prototypes is a BUFFER, and

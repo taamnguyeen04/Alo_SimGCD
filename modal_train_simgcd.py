@@ -148,6 +148,17 @@ _BACKBONE_TAGS = {"dino_vitb16": "dinov1b16", "dinov2_vitb14": "dinov2b14",
 MODEL_TAG = "simgcd"
 
 
+# Official SimGCD memax weights (scripts/run_*.sh); used when --memax-weight is not given.
+_MEMAX_BY_DATASET = {"cub": 2.0, "scars": 1.0, "aircraft": 1.0, "cifar10": 1.0, "cifar100": 4.0,
+                     "imagenet_100": 1.0, "imagenet_1k": 1.0, "herbarium_19": 1.0}
+
+
+def _resolve_memax(dataset_name, memax_weight):
+    if memax_weight is not None:
+        return float(memax_weight)
+    return _MEMAX_BY_DATASET.get(str(dataset_name), 2.0)
+
+
 def _variant_tag(enable_pseudo_labeling=False, pseudo_mode=1, enable_novel_pseudo=False,
                  use_parts=False, num_slots=3, use_teacher=False, imb_ratio=None):
     """Short readable variant: base / m1 / m1-novel / ... + +partsS3 when on.
@@ -230,7 +241,7 @@ def _preflight_check(**kwargs) -> None:
         "--teacher_temp", "0.04",
         "--warmup_teacher_temp_epochs",
         str(min(30, int(kwargs.get("epochs") or 0))),
-        "--memax_weight", str(kwargs.get("memax_weight")),
+        "--memax_weight", str(_resolve_memax(kwargs.get("dataset_name"), kwargs.get("memax_weight"))),
         "--backbone", backbone,
         "--exp_name", "PREFLIGHT",
         "--exp_root", "/tmp/preflight",
@@ -357,7 +368,7 @@ def train(
     batch_size: int = 128,
     lr: float = 0.1,
     sup_weight: float = 0.35,
-    memax_weight: float = 2,
+    memax_weight: float | None = None,
     grad_from_block: int = 11,
     num_workers: int = 8,
     extra_args: list[str] | None = None,
@@ -456,7 +467,7 @@ def train(
         "--warmup_teacher_temp", "0.07",
         "--teacher_temp", "0.04",
         "--warmup_teacher_temp_epochs", str(min(30, int(epochs))),
-        "--memax_weight", str(memax_weight),
+        "--memax_weight", str(_resolve_memax(dataset_name, memax_weight)),
         "--backbone", backbone,
         "--exp_name", exp_name,
         "--exp_root", str(exp_root),
@@ -534,7 +545,7 @@ def main(
     batch_size: int = 128,
     lr: float = 0.1,
     sup_weight: float = 0.35,
-    memax_weight: float = 2,
+    memax_weight: float | None = None,
     grad_from_block: int = 11,
     num_workers: int = 8,
     extra_args: str = "",
@@ -643,7 +654,7 @@ def launch(
     batch_size: int = 128,
     lr: float = 0.1,
     sup_weight: float = 0.35,
-    memax_weight: float = 2,
+    memax_weight: float | None = None,
     grad_from_block: int = 11,
     num_workers: int = 8,
     extra_args: str = "",

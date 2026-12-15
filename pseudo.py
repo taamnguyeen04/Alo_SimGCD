@@ -13,8 +13,21 @@ Credit: selection/collection/audit logic mirrors BaCon/model/bacon.py
 Nothing here trains by itself: train() in train.py calls
 collect_pseudo_labels_from_unlabeled() and collect_novel_pseudo_from_unlabeled()
 at epoch end, merges both doors, audits once, rebuilds the loader once.
+
+simgcd-fix-v1 changes (see HUONG_DAN_AGENT_SIMGCD.md):
+  * Pseudo decisions are made on TEST-transform loaders (deterministic image),
+    not on a random augmented crop.
+  * Selected samples are stored as (uq_idx, label) only. ReloadPseudoDataset
+    re-reads the image from the unlabelled train set with the train transform,
+    so every epoch gives 2 genuinely augmented views (BaCon F1 fix). The old
+    code duplicated ONE frozen augmented tensor as both views.
+  * Novel door assigns clusters with KMeans.predict (no N x K x d tensor) and
+    keeps no images in RAM.
+  * Audit map applies the dataset target_transform (CUB/Herbarium audits were
+    in the raw-label space, i.e. wrong).
 """
 
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -234,19 +247,17 @@ def collect_pseudo_labels_from_unlabeled(model, unlabeled_loader, mode, target_c
             feats = F.normalize(model[0](images), dim=-1)
             probs = F.softmax(model[1](feats), dim=1)
             confs, preds = probs.max(dim=1)
-            for img, pred, conf, uq in zip(images, preds, confs, uq_idxs):
+            for pred, conf, uq in zip(preds, confs, uq_idxs):
                 uq = int(uq)
                 if uq in used_uq_idxs:
                     continue
                 p, c = pred.item(), conf.item()
                 if mode in (1, 3):
                     if p == target_class:
-                        candidates.append({'image': img.cpu(), 'label': p,
-                                           'confidence': c, 'uq_idx': uq})
+                        candidates.append({'label': p, 'confidence': c, 'uq_idx': uq})
                 elif mode == 2:
                     if c >= threshold and (max_label is None or p < max_label):
-                        candidates.append({'image': img.cpu(), 'label': p,
-                                           'confidence': c, 'uq_idx': uq})
+                        candidates.append({'label': p, 'confidence': c, 'uq_idx': uq})
     if mode in (1, 3):
         candidates.sort(key=lambda s: s['confidence'], reverse=True)
         n_keep = min(int(len(candidates) * top_ratio), max_samples)
@@ -268,15 +279,18 @@ def collect_pseudo_labels_from_unlabeled(model, unlabeled_loader, mode, target_c
 # ---------------------------------------------------------------------------
 
 def collect_novel_pseudo_from_unlabeled(student_ce, cl_backbone, unlab_loader,
-                                       train_loader, args, used_uq_idxs=None):
-    """Steps: fused single pass (CL feats + CE logits) -> KMeans x2 (fit
-    subsample<=15000, assign full) -> align via labeled nearest-centroid +
-    Hungarian (leftover clusters = novel candidates) -> 3 gates (stability
-    Jaccard on uq sets / silhouette mean >= median on <=2000 subsample /
-    agreement: majority CE-pred novel dim) + size guard -> DBI gate (skip if
-    >5% worse) -> no-remap guard -> per-dim cap by CE confidence.
+                                       lab_loader, args, used_uq_idxs=None):
+    """Steps: single pass on TEST-transform unlabeled images (CLS feats + CE
+    logits) -> KMeans x2 (fit subsample<=15000, assign full via predict) ->
+    align via labeled (test transform, original labeled set) Hungarian
+    (leftover clusters = novel candidates) -> 3 gates (stability Jaccard on uq
+    sets / silhouette mean >= median on <=2000 subsample / agreement: majority
+    CE-pred novel dim) + size guard -> DBI gate (skip if >5% worse) ->
+    no-remap guard -> per-dim cap by CE confidence.
 
-    Returns same sample schema as the known door. Any failure -> warning + [].
+    Logic and thresholds identical to the BaCon port; only the inputs changed
+    (test transform, no image tensors kept). Returns the known-door sample
+    schema {'label', 'confidence', 'uq_idx'}. Any failure -> warning + [].
     """
     try:
         from sklearn.cluster import KMeans
@@ -301,25 +315,21 @@ def collect_novel_pseudo_from_unlabeled(student_ce, cl_backbone, unlab_loader,
         cap = int(getattr(args, 'novel_max_samples', 100))
         used_uq = used_uq_idxs if used_uq_idxs is not None else set()
 
-        # NOTE: eval() without restore mirrors the known door on purpose.
         student_ce.eval()
         cl_backbone.eval()
 
-        U_feats, U_pred, U_conf, U_uq, U_imgs = [], [], [], [], []
+        U_feats, U_pred, U_conf, U_uq = [], [], [], []
         with torch.no_grad():
             for batch in unlab_loader:
-                raw = _first_view(batch[0])
-                images = raw.to(device)
+                images = _first_view(batch[0]).to(device)
                 uq = batch[2]
                 cf = F.normalize(cl_backbone(images), dim=-1)
-                ce_f = F.normalize(student_ce[0](images), dim=-1)
-                probs = F.softmax(student_ce[1](ce_f), dim=1)
+                probs = F.softmax(student_ce[1](cf), dim=1)
                 conf, pred = probs.max(dim=1)
-                U_feats.append(cf.cpu())
+                U_feats.append(cf.float().cpu())
                 U_pred.append(pred.cpu())
                 U_conf.append(conf.cpu())
                 U_uq.extend([int(x) for x in uq])
-                U_imgs.extend([im.cpu() for im in raw])
         U_feats = torch.cat(U_feats).numpy()
         U_pred = torch.cat(U_pred).numpy().astype(int)
         U_conf = torch.cat(U_conf).numpy()
@@ -330,12 +340,9 @@ def collect_novel_pseudo_from_unlabeled(student_ce, cl_backbone, unlab_loader,
         fit_idx = rng.choice(N, size=min(N, 15000), replace=False)
         km0 = KMeans(n_clusters=K, random_state=0, n_init=10).fit(U_feats[fit_idx])
         km1 = KMeans(n_clusters=K, random_state=1, n_init=10).fit(U_feats[fit_idx])
-        cent0 = km0.cluster_centers_
-        lab0 = ((U_feats[:, None, :] - cent0[None, :, :]) ** 2).sum(-1).argmin(axis=1)
-        lab1 = ((U_feats[:, None, :] - km1.cluster_centers_[None, :, :]) ** 2).sum(-1).argmin(axis=1)
+        lab0 = km0.predict(U_feats)
+        lab1 = km1.predict(U_feats)
 
-        lab_loader = DataLoader(train_loader.dataset.labelled_dataset,
-                                batch_size=256, shuffle=False, num_workers=0)
         L_feats, L_true = [], []
         with torch.no_grad():
             for batch in lab_loader:
@@ -344,11 +351,11 @@ def collect_novel_pseudo_from_unlabeled(student_ce, cl_backbone, unlab_loader,
                 if not torch.is_tensor(labels):
                     labels = torch.tensor(labels)
                 f = F.normalize(cl_backbone(images), dim=-1)
-                L_feats.append(f.cpu())
+                L_feats.append(f.float().cpu())
                 L_true.extend([int(x) for x in labels])
         L_feats = torch.cat(L_feats).numpy()
         L_true = np.array(L_true)
-        L_assign = ((L_feats[:, None, :] - cent0[None, :, :]) ** 2).sum(-1).argmin(axis=1)
+        L_assign = km0.predict(L_feats)
         w = np.zeros((K, NL), dtype=int)
         for c, t in zip(L_assign, L_true):
             if 0 <= t < NL:
@@ -428,8 +435,8 @@ def collect_novel_pseudo_from_unlabeled(student_ce, cl_backbone, unlab_loader,
                     continue
                 used_uq.add(uq)
                 new_member_uqs.add(uq)
-                selected.append({'image': U_imgs[idx], 'label': top_dim,
-                                 'confidence': float(U_conf[idx]), 'uq_idx': uq})
+                selected.append({'label': top_dim, 'confidence': float(U_conf[idx]),
+                                 'uq_idx': uq})
                 kept += 1
             dim_members[top_dim] = new_member_uqs
 
@@ -464,43 +471,66 @@ def collect_novel_pseudo_from_unlabeled(student_ce, cl_backbone, unlab_loader,
 # Pseudo dataset / loader rebuild / audit (2-door) / evidence table
 # ---------------------------------------------------------------------------
 
-def create_pseudo_dataset(pseudo_samples):
-    class PseudoDataset(torch.utils.data.Dataset):
-        def __init__(self, samples):
-            self.images = [s['image'] for s in samples]
-            self.labels = [s['label'] for s in samples]
-            self.uq_idxs = [s['uq_idx'] for s in samples]
+def _uq_position_map(dataset):
+    """uq_idx -> positional index inside `dataset` (needs a .uq_idxs array)."""
+    uq = getattr(dataset, 'uq_idxs', None)
+    if uq is None:
+        raise AttributeError(f'{type(dataset).__name__} has no uq_idxs: cannot reload pseudo images')
+    return {int(u): i for i, u in enumerate(list(uq))}
 
-        def __len__(self):
-            return len(self.images)
 
-        def __getitem__(self, idx):
-            img = self.images[idx]
-            return [img, img.clone()], self.labels[idx], self.uq_idxs[idx]
+class ReloadPseudoDataset(torch.utils.data.Dataset):
+    """Pseudo-labeled samples stored as (uq_idx, label) only.
 
-    return PseudoDataset(pseudo_samples)
+    __getitem__ re-reads the image from the unlabelled TRAIN dataset (train
+    transform = ContrastiveLearningViewGenerator), so the two views are real,
+    freshly augmented views every epoch. Returns (views, pseudo_label, uq_idx)
+    = the labelled-dataset schema expected by MergedDataset.
+    """
+
+    def __init__(self, samples, unlabelled_dataset):
+        self.base = unlabelled_dataset
+        pos = _uq_position_map(unlabelled_dataset)
+        missing = [int(s['uq_idx']) for s in samples if int(s['uq_idx']) not in pos]
+        if missing:
+            raise KeyError(f'{len(missing)} pseudo uq_idxs not in the unlabelled set, e.g. {missing[:5]}')
+        self.positions = [pos[int(s['uq_idx'])] for s in samples]
+        self.labels = [int(s['label']) for s in samples]
+        self.uq_idxs = np.array([int(s['uq_idx']) for s in samples])
+
+    def __len__(self):
+        return len(self.positions)
+
+    def __getitem__(self, idx):
+        views, _true_label_unused, uq = self.base[self.positions[idx]]
+        return views, self.labels[idx], uq
+
+
+def create_pseudo_dataset(pseudo_samples, unlabelled_dataset):
+    return ReloadPseudoDataset(pseudo_samples, unlabelled_dataset)
+
+
+class CombinedLabeledDataset(torch.utils.data.Dataset):
+    def __init__(self, ds1, ds2):
+        self.ds1 = ds1
+        self.ds2 = ds2
+
+    def __len__(self):
+        return len(self.ds1) + len(self.ds2)
+
+    def __getitem__(self, idx):
+        if idx < len(self.ds1):
+            return self.ds1[idx]
+        return self.ds2[idx - len(self.ds1)]
 
 
 def update_train_loader(train_loader, train_dataset, new_pseudo_samples):
     """Rebuild loader with pseudo samples appended to the labeled side."""
     if not new_pseudo_samples:
         return train_loader
-    pseudo_dataset = create_pseudo_dataset(new_pseudo_samples)
     original_labeled = train_dataset.labelled_dataset
     original_unlabeled = train_dataset.unlabelled_dataset
-
-    class CombinedLabeledDataset(torch.utils.data.Dataset):
-        def __init__(self, ds1, ds2):
-            self.ds1 = ds1
-            self.ds2 = ds2
-
-        def __len__(self):
-            return len(self.ds1) + len(self.ds2)
-
-        def __getitem__(self, idx):
-            if idx < len(self.ds1):
-                return self.ds1[idx]
-            return self.ds2[idx - len(self.ds1)]
+    pseudo_dataset = create_pseudo_dataset(new_pseudo_samples, original_unlabeled)
 
     combined_labeled = CombinedLabeledDataset(original_labeled, pseudo_dataset)
     from data.data_utils import MergedDataset
@@ -517,8 +547,31 @@ def update_train_loader(train_loader, train_dataset, new_pseudo_samples):
                       pin_memory=True, num_workers=train_loader.num_workers)
 
 
+def _apply_tform(labels, ds):
+    tform = getattr(ds, 'target_transform', None)
+    if tform is None:
+        return [int(x) for x in labels]
+    return [int(tform(int(x))) for x in labels]
+
+
+def _dataset_targets(ds):
+    """Labels exactly as ds.__getitem__ returns them (raw -> target_transform)."""
+    targets = getattr(ds, 'targets', None)
+    if targets is not None:                       # CIFAR / ImageFolder style
+        return _apply_tform(list(targets), ds)
+    data = getattr(ds, 'data', None)
+    if data is not None and hasattr(data, 'columns') and 'target' in data.columns:
+        return _apply_tform((data['target'].to_numpy() - 1).tolist(), ds)   # CUB (1-based)
+    if hasattr(ds, 'target'):                     # Cars (1-based list)
+        import numpy as _np
+        raw = _np.asarray(ds.target).reshape(-1)
+        if len(raw) == len(ds):
+            return _apply_tform((raw.astype(int) - 1).tolist(), ds)
+    return None
+
+
 def build_uq_to_true_label(unlabelled_dataset):
-    """Map uq_idx -> true label over the unlabeled pool (audit ONLY)."""
+    """Map uq_idx -> true label (in the training label space) — audit ONLY."""
     mapping = {}
 
     def _walk(ds):
@@ -527,27 +580,7 @@ def build_uq_to_true_label(unlabelled_dataset):
             for d in inner:
                 _walk(d)
             return
-        targets = getattr(ds, 'targets', None)
-        if targets is None:
-            data = getattr(ds, 'data', None)
-            if data is not None and hasattr(data, 'target'):
-                import pandas as _pd  # SimGCD CUB-style metadata
-                targets = (data['target'].to_numpy() - 1).tolist()
-        if targets is None and hasattr(ds, 'target'):
-            # CarsDataset: .target is a 1-based list (see stanford_cars.py
-            # __getitem__: target = self.target[idx] - 1, then
-            # target_transform). Mirror that exactly for the audit map.
-            try:
-                import numpy as _np
-                _raw = _np.asarray(ds.target).reshape(-1)
-                if len(_raw) == len(ds):
-                    _lbl = [_int0 - 1 for _int0 in _raw.astype(int).tolist()]
-                    _tform = getattr(ds, 'target_transform', None)
-                    if _tform is not None:
-                        _lbl = [_tform(_l) for _l in _lbl]
-                    targets = _lbl
-            except Exception:
-                targets = None
+        targets = _dataset_targets(ds)
         uq_idxs = getattr(ds, 'uq_idxs', None)
         if targets is not None and uq_idxs is not None:
             for t, u in zip(targets, uq_idxs):
@@ -558,35 +591,15 @@ def build_uq_to_true_label(unlabelled_dataset):
 
 
 def count_labeled_per_class(labeled_dataset, out):
-    targets = getattr(labeled_dataset, 'targets', None)
+    inner = getattr(labeled_dataset, 'datasets', None)
+    if inner is not None:
+        for d in inner:
+            count_labeled_per_class(d, out)
+        return
+    targets = _dataset_targets(labeled_dataset)
     if targets is not None:
         for t in targets:
             out[int(t)] = out.get(int(t), 0) + 1
-    elif hasattr(labeled_dataset, 'target'):
-        # CarsDataset sibling of the branch above (1-based -> -1, then
-        # target_transform), so the distribution log isn't empty on Cars.
-        try:
-            import numpy as _np
-            _raw = _np.asarray(labeled_dataset.target).reshape(-1)
-            if len(_raw) == len(labeled_dataset):
-                _tform = getattr(labeled_dataset, 'target_transform', None)
-                for _t in _raw.astype(int).tolist():
-                    _l = int(_t) - 1
-                    if _tform is not None:
-                        _l = int(_tform(_l))
-                    out[_l] = out.get(_l, 0) + 1
-                return
-        except Exception:
-            pass
-        inner = getattr(labeled_dataset, 'datasets', None)
-        if inner is not None:
-            for d in inner:
-                count_labeled_per_class(d, out)
-    else:
-        inner = getattr(labeled_dataset, 'datasets', None)
-        if inner is not None:
-            for d in inner:
-                count_labeled_per_class(d, out)
 
 
 def count_pseudo_into(class_counts, pseudo_samples):
@@ -659,7 +672,19 @@ def audit_pseudo_samples(pseudo_samples, uq2true, num_labeled):
                 known_leak_sources[true_lbl] += 1
                 if has_conf:
                     c_lk.append(conf)
+    # D2 purity: novel head dims are permutation-free, so "pseudo == true" is
+    # meaningless for novel. Purity = share of the majority true class inside
+    # each selected novel dim (over D2 samples whose true class is novel).
+    by_dim = {}
+    for s in pseudo_samples:
+        t = uq2true.get(int(s['uq_idx']))
+        if t is not None and int(s['label']) >= num_labeled and t >= num_labeled:
+            by_dim.setdefault(int(s['label']), Counter())[t] += 1
+    n_pure = sum(max(c.values()) for c in by_dim.values())
+    n_tot = sum(sum(c.values()) for c in by_dim.values())
     return {
+        'd2_purity': (n_pure / n_tot) if n_tot else None,
+        'd2_dims': len(by_dim),
         'n_selected_gt': len(pseudo_samples),
         'n_unmapped': n_miss,  # Fix B: audit coverage, not selection quality
         'n_selected_d1': n_d1, 'n_selected_d2': n_d2,
@@ -716,14 +741,20 @@ def log_pseudo_audit(audit, pseudo_iteration, target_class, args):
         args.logger.info(f"  [D2 novel door] n={d2}")
         args.logger.info(f"    Correct (novel==novel):    {audit.get('n_novel_correct', 0):4d}/{d2} = {pct_nok:5.1f}%")
         args.logger.info(f"    KNOWN leaked as novel:     {audit.get('n_known_leakage', 0):4d}/{d2} = {pct_leak:5.1f}%")
-        args.logger.info(f"    NOVEL-vs-NOVEL confused:   {audit.get('n_novel_confused', 0):4d}/{d2} = {pct_conf:5.1f}%")
+        args.logger.info(f"    NOVEL-vs-NOVEL (pseudo dim != true id; dims are permutation-free, "
+                         f"see purity): {audit.get('n_novel_confused', 0):4d}/{d2}")
+        if audit.get('d2_purity') is not None:
+            args.logger.info(f"    Purity of selected novel dims (majority true class share): "
+                             f"{100 * audit['d2_purity']:5.1f}% over {audit.get('d2_dims', 0)} dims")
         if audit.get('known_leak_sources'):
             args.logger.info(f"    Known classes leaking out: {_top(audit['known_leak_sources'])}")
         if audit.get('novel_confused_true'):
             args.logger.info(f"    Novel classes getting mixed: {_top(audit['novel_confused_true'])}")
-        verdict2 = ("OK (<15% bad)" if (pct_leak + pct_conf) < 15 else
-                    "RISKY (15-40% bad)" if (pct_leak + pct_conf) < 40 else
-                    "HEAVILY BIASED (>40% bad)")
+        pur = audit.get('d2_purity')
+        bad = pct_leak + (100.0 * (1.0 - pur) * (1.0 - pct_leak / 100.0) if pur is not None else 0.0)
+        verdict2 = ("OK (<15% bad)" if bad < 15 else
+                    "RISKY (15-40% bad)" if bad < 40 else
+                    "HEAVILY BIASED (>40% bad)") + f"  [leak + impurity = {bad:.1f}%]"
         args.logger.info(f"    VERDICT D2: {verdict2}")
     _log_audit_evidence_table(audit, pseudo_iteration, args)
     args.logger.info("-" * 60 + "\n")
