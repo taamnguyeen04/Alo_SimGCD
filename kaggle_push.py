@@ -205,6 +205,11 @@ sys.exit(subprocess.run(cmd).returncode)
         if in100_slug in sources:
             sources.remove(in100_slug)
         sources.insert(0, in100_slug)
+    elif ds == "herbarium_19":
+        herb_slug = "parkjohnychae/herbarium-2019"
+        if herb_slug in sources:
+            sources.remove(herb_slug)
+        sources.insert(0, herb_slug)
     meta = {"id": f"{user}/{slug}", "title": run_name[:50], "code_file": "run_script.py",
             "language": "python", "kernel_type": "script", "is_private": "true",
             "enable_gpu": "true", "enable_tpu": "false", "enable_internet": "true",
