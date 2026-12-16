@@ -40,16 +40,20 @@ _DATASET_ALIASES = {
     "cifar10": "cifar10", "cifar-10": "cifar10",
     "imagenet": "imagenet_100", "imagenet100": "imagenet_100",
     "imagenet-100": "imagenet_100", "imagenet_100": "imagenet_100",
+    "herb": "herbarium_19", "herb19": "herbarium_19",
+    "herbarium": "herbarium_19", "herbarium19": "herbarium_19",
+    "herbarium-19": "herbarium_19", "herbarium_19": "herbarium_19",
 }
 # Official SimGCD memax weights (scripts/run_*.sh)
 MEMAX = {"cub": 2.0, "scars": 1.0, "aircraft": 1.0, "cifar100": 4.0, "cifar10": 1.0,
-         "imagenet_100": 1.0}
+         "imagenet_100": 1.0, "herbarium_19": 1.0}
 # Datasets whose loader reads data_uq_idxs_bacon long-tail splits in THIS repo
 # (prefers unified SSB-LT split *_ssb_* when present, falling back to legacy).
 IMB_SPLIT_DIR = {
     "cub": ("cub200_ssb_k100_imb{imb}", "cub200_k100_imb{imb}"),
     "scars": ("cars196_ssb_k98_imb{imb}", "cars196_k98_imb{imb}"),
     "aircraft": ("aircraft_ssb_k50_imb{imb}", "aircraft_k80_imb{imb}"),
+    "herbarium_19": ("herbarium19_k341_imb{imb}",),
 }
 
 
@@ -68,7 +72,7 @@ def resolve_imb_split_dir(bundle_root, dataset_name, imb_ratio):
 FIXED_LT_DATASETS = {"imagenet_100"}
 ENV_VAR = {"cub": "SIMGCD_CUB_ROOT", "scars": "SIMGCD_SCARS_ROOT", "aircraft": "SIMGCD_AIRCRAFT_ROOT",
            "cifar100": "SIMGCD_CIFAR100_ROOT", "cifar10": "SIMGCD_CIFAR10_ROOT",
-           "imagenet_100": "SIMGCD_IMAGENET_ROOT"}
+           "imagenet_100": "SIMGCD_IMAGENET_ROOT", "herbarium_19": "SIMGCD_HERBARIUM_ROOT"}
 
 # Paper configurations (names identical to BaCon's CONFIG_MAPPING) + controls.
 PSEUDO_FLAGS = ["--enable_pseudo_labeling", "--pseudo_mode", "1", "--enable_novel_pseudo"]
@@ -291,11 +295,26 @@ def locate_imagenet100(dirs, files):
     return None
 
 
+def locate_herbarium19(dirs, files):
+    for d in _shallowest(dirs):
+        for sub in (d / "small-train" / "small-train", d / "small-train", d / "train" / "train", d / "train", d):
+            if not sub.is_dir():
+                continue
+            try:
+                n_cls = sum(1 for c in sub.iterdir() if c.is_dir())
+            except OSError:
+                continue
+            if n_cls == 683:
+                return d
+    return None
+
+
 FINDERS = {"cub": locate_cub, "scars": locate_scars, "aircraft": locate_aircraft,
            "cifar100": locate_cifar("cifar-100-python"), "cifar10": locate_cifar("cifar-10-batches-py"),
-           "imagenet_100": locate_imagenet100}
+           "imagenet_100": locate_imagenet100, "herbarium_19": locate_herbarium19}
 _HINTS = {"cub": ("cub", "bird"), "scars": ("car",), "aircraft": ("aircraft", "fgvc"),
-          "cifar100": ("cifar",), "cifar10": ("cifar",), "imagenet_100": ("imagenet",)}
+          "cifar100": ("cifar",), "cifar10": ("cifar",), "imagenet_100": ("imagenet",),
+          "herbarium_19": ("herb",)}
 
 
 def maybe_extract_archives(dataset, files):
