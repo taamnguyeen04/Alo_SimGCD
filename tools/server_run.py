@@ -43,7 +43,11 @@ SERVER_BASE = Path("/media/RAID5Array/backup_home/tindd4/Alo_SimGCD")
 
 EXP_SPECS: dict[str, tuple[str, str]] = {
     "base": ("Base", "none"),
+    "base-ebv2": ("EBV2", "none"),
     "m1": ("Base", "m1"),
+    "m1-ebv2": ("EBV2", "m1"),
+    "m1-ebv2-prior": ("EBV2_Prior", "m1"),
+    "m1-ebv2-fnm": ("EBV2_FNM", "m1"),
     "base-m1": ("Base", "m1"),
     "hw": ("Base", "hw"),
     "lr02": ("Base", "lr02"),

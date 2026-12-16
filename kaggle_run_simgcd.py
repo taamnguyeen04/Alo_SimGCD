@@ -74,6 +74,9 @@ ENV_VAR = {"cub": "SIMGCD_CUB_ROOT", "scars": "SIMGCD_SCARS_ROOT", "aircraft": "
 PSEUDO_FLAGS = ["--enable_pseudo_labeling", "--pseudo_mode", "1", "--enable_novel_pseudo"]
 CONFIG_MAPPING = {
     "Base":                [],
+    "EBV2":                ["--enable_eb_v2"],
+    "EBV2_Prior":          ["--enable_eb_v2", "--eb_no_fnm"],
+    "EBV2_FNM":            ["--enable_eb_v2", "--eb_no_prior"],
     "XCE":                 ["--xce_weight", "0.5"],                       # dose control for aux CE
     "Pseudo":              PSEUDO_FLAGS,
     "Prototype":           ["--use_parts", "--ablate_adaptive_capacity"],

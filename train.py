@@ -100,6 +100,99 @@ def _fmt(r):
 
 
 # ---------------------------------------------------------------------------
+# Pillar 2 v2 (EB-Ward / Cap-Ward): Projection-Space EB-FNM + D_U-only EB-Prior
+# ---------------------------------------------------------------------------
+@torch.no_grad()
+def _extract_lab_cls(student, args):
+    """Extract L2-normalized CLS features + labels for D_L (test transform)."""
+    was_train = student.training
+    student.eval()
+    use_amp = bool(getattr(args, 'fp16', False))
+    use_parts = _has_parts(student)
+    feats, tgts = [], []
+    for batch in args._lab_test_loader:
+        images, label = batch[0], batch[1]
+        images = _dev(images)
+        with _autocast(use_amp):
+            if use_parts:
+                _ = student(images)
+                cls = student.last_cls
+            else:
+                cls = student[0](images)
+        feats.append(F.normalize(cls.float(), dim=-1).cpu().numpy())
+        tgts.append(np.asarray(label.cpu() if torch.is_tensor(label) else label).reshape(-1))
+    if was_train:
+        student.train()
+    return np.concatenate(feats, axis=0), np.concatenate(tgts, axis=0).astype(np.int64)
+
+
+@torch.no_grad()
+def _refresh_eb_v2(student, unlabelled_loader, args, epoch):
+    """Refresh Semantic Cap-Ward/EB-Ward cache (uq -> cluster_id) and aligned D_U prior."""
+    from ebward_v2 import align_du_counts_to_head, preserve_rng, semantic_eb_ward
+
+    t0 = time.time()
+    was_train = student.training
+    use_amp = bool(getattr(args, 'fp16', False))
+    use_parts = _has_parts(student)
+    with preserve_rng():
+        student.eval()
+        xl, yl = _extract_lab_cls(student, args)
+        xu_list, uq_list, prob_list = [], [], []
+        for batch in unlabelled_loader:
+            images, _label, uq_idx = batch[0], batch[1], batch[2]
+            images = _dev(images)
+            with _autocast(use_amp):
+                if use_parts:
+                    _, _ = student(images)
+                    cls = student.last_cls
+                    logits = student.last_global_logits
+                else:
+                    cls = student[0](images)
+                    _, logits = student[1](cls)
+            xu_list.append(F.normalize(cls.float(), dim=-1).cpu().numpy())
+            uq_list.append(np.asarray(uq_idx.cpu() if torch.is_tensor(uq_idx) else uq_idx).reshape(-1))
+            if epoch > 0:
+                prob_list.append((logits.float() / 0.1).softmax(dim=1).cpu().numpy())
+        xu = np.concatenate(xu_list, axis=0)
+        uq_u = np.concatenate(uq_list, axis=0).astype(np.int64)
+        probs_u = np.concatenate(prob_list, axis=0) if prob_list else None
+
+        seed_eb = (int(args.seed) if int(args.seed) >= 0 else 0) + int(epoch)
+        res = semantic_eb_ward(
+            xu, xl, yl,
+            num_classes=args.num_classes,
+            num_known=args.num_labeled_classes,
+            mode=args.eb_mode,
+            kappa=float(args.eb_kappa),
+            overcluster_ratio=int(args.eb_overcluster_ratio),
+            seed=seed_eb,
+            n_init_fine=2,
+        )
+        sem_u = res['sem_u']
+        du_counts = res['du_counts']
+        aligned = align_du_counts_to_head(
+            sem_u, probs_u, du_counts,
+            num_classes=args.num_classes,
+            num_known=args.num_labeled_classes,
+        )
+        uq_to_cid = {int(u): int(c) for u, c in zip(uq_u, sem_u)}
+        du_freqs = torch.as_tensor(aligned, dtype=torch.float32, device=DEVICE)
+
+    if was_train:
+        student.train()
+    K = args.num_labeled_classes
+    kn_c, nv_c = aligned[:K], aligned[K:]
+    args.logger.info(
+        f'[EB-V2 REFRESH ep{epoch}] mode={args.eb_mode} | D_U sum Kn={kn_c.sum():.0f} Nv={nv_c.sum():.0f} | '
+        f'Kn min/med/max={kn_c.min():.0f}/{np.median(kn_c):.0f}/{kn_c.max():.0f} | '
+        f'Nv min/med/max={nv_c.min():.0f}/{np.median(nv_c):.0f}/{nv_c.max():.0f} | '
+        f'aligned_probs={"yes" if probs_u is not None else "init-sort"} ({time.time() - t0:.1f}s)'
+    )
+    return uq_to_cid, du_freqs
+
+
+# ---------------------------------------------------------------------------
 # Tail-aware capacity (F3)
 # ---------------------------------------------------------------------------
 def _estimate_pi(student, args, tag):
@@ -356,6 +449,16 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
 
     kmeans_seeds_epoch = (0,)
     args._last_bb_rel_drift = None
+    eb_v2_on = bool(getattr(args, 'enable_eb_v2', False))
+    eb_uq_to_cid = None
+    eb_du_freqs = None
+    if eb_v2_on:
+        from ebward_v2 import du_eb_prior_loss, info_nce_logits_fnm
+        args.logger.info(
+            f'[EB-V2] Enabled | mode={args.eb_mode} prior={"OFF" if args.eb_no_prior else "ON"} '
+            f'(power={args.eb_prior_power}) | fnm={"OFF" if args.eb_no_fnm else "ON"} '
+            f'(start_ep={args.eb_fnm_start}) | refresh_freq={args.eb_refresh_freq}'
+        )
     hist_path = os.path.join(args.log_dir, 'eval_history.jsonl')
     if start_epoch == 0:
         with open(hist_path, 'w', encoding='utf-8'):
@@ -363,9 +466,15 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
     for epoch in range(start_epoch, args.epochs):
         t_ep = time.time()
         loss_record = AverageMeter()
-        comp = {k: AverageMeter() for k in ('cls', 'cluster', 'supcon', 'con', 'xce', 'aux', 'gate', 'cap')}
+        comp = {k: AverageMeter() for k in ('cls', 'cluster', 'supcon', 'con', 'xce', 'aux', 'gate', 'cap', 'eb_fnm')}
         if teacher is not None:
             args._teacher_m = _teacher_momentum(epoch, args.epochs, teacher_m0)
+
+        if eb_v2_on and (
+            eb_du_freqs is None
+            or (int(args.eb_refresh_freq) > 0 and epoch % int(args.eb_refresh_freq) == 0)
+        ):
+            eb_uq_to_cid, eb_du_freqs = _refresh_eb_v2(student, unlabelled_train_loader, args, epoch)
 
         if lpft_on:
             ep_mult = bb_lr_multiplier(epoch, lpft_w, lpft_r, lpft_s)
@@ -437,12 +546,43 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
 
             # clustering, unsup
             cluster_loss = cluster_criterion(native_out, teacher_out, epoch)
-            avg_probs = (native_out / 0.1).softmax(dim=1).mean(dim=0)
-            me_max_loss = - torch.sum(torch.log(avg_probs**(-avg_probs))) + math.log(float(len(avg_probs)))
+            if eb_v2_on and (not args.eb_no_prior) and eb_du_freqs is not None:
+                me_max_loss = du_eb_prior_loss(
+                    native_out, mask_lab, eb_du_freqs,
+                    num_views=args.n_views, temperature=0.1, power=float(args.eb_prior_power),
+                )
+            else:
+                avg_probs = (native_out / 0.1).softmax(dim=1).mean(dim=0)
+                me_max_loss = - torch.sum(torch.log(avg_probs**(-avg_probs))) + math.log(float(len(avg_probs)))
             cluster_loss += args.memax_weight * me_max_loss
 
             # represent learning, unsup
-            contrastive_logits, contrastive_labels = info_nce_logits(features=student_proj, device=DEVICE)
+            if (
+                eb_v2_on
+                and (not args.eb_no_fnm)
+                and epoch >= int(args.eb_fnm_start)
+                and eb_uq_to_cid is not None
+            ):
+                uq_list = uq_idxs.cpu().tolist() if torch.is_tensor(uq_idxs) else list(uq_idxs)
+                ml_cpu = mask_lab.cpu().tolist()
+                cl_cpu = class_labels.cpu().tolist()
+                cid_list = [
+                    int(cl_cpu[i]) if ml_cpu[i] else eb_uq_to_cid.get(int(uq_list[i]), -1)
+                    for i in range(len(uq_list))
+                ]
+                batch_cid = torch.tensor(cid_list, dtype=torch.long, device=DEVICE)
+                contrastive_logits, contrastive_labels, fnm_frac = info_nce_logits_fnm(
+                    features=student_proj,
+                    cluster_ids=batch_cid,
+                    labeled_mask=mask_lab,
+                    known_targets=class_labels,
+                    n_views=args.n_views,
+                    temperature=1.0,
+                    device=DEVICE,
+                )
+                comp['eb_fnm'].update(fnm_frac)
+            else:
+                contrastive_logits, contrastive_labels = info_nce_logits(features=student_proj, device=DEVICE)
             contrastive_loss = torch.nn.CrossEntropyLoss()(contrastive_logits, contrastive_labels)
 
             # representation learning, sup
@@ -917,6 +1057,7 @@ def final_eval(student, test_loader, unlabelled_train_loader, args):
                'splits': {}}
     args.logger.info('=' * 70)
     args.logger.info(f'[FINAL] last epoch {ep}: head/global argmax + K-means over seeds {seeds}')
+    cls_splits = {}
     for split, loader in (('du', unlabelled_train_loader), ('test', test_loader)):
         res, out = test(student, loader, ep, f'FINAL {split}', args, kmeans=True,
                         kmeans_seeds=seeds, return_preds=True)
@@ -929,6 +1070,7 @@ def final_eval(student, test_loader, unlabelled_train_loader, args):
         summary['splits'][split] = block
         if out.get('cls_fp32') is not None:
             summary['effrank'][split] = compute_effrank(out['cls_fp32'])
+            cls_splits[split] = (out['cls_fp32'].numpy(), out['targets'])
         np.savez_compressed(os.path.join(args.log_dir, f'final_preds_{split}.npz'),
                             **{k: v for k, v in out.items() if isinstance(v, np.ndarray)})
         args.logger.info(f'[FINAL — REPORT] {split}: ' + ' | '.join(
@@ -936,6 +1078,30 @@ def final_eval(student, test_loader, unlabelled_train_loader, args):
     if 'du' in summary['effrank'] and 'test' in summary['effrank']:
         args.logger.info(f'[FINAL — EFFRANK] du={summary["effrank"]["du"]:.4f} | '
                          f'test={summary["effrank"]["test"]:.4f}')
+    if (getattr(args, 'enable_eb_v2', False) or getattr(args, 'eb_final_eval', False)) and cls_splits:
+        from ebward_v2 import eval_pillar1_split
+        xl_fin, yl_fin = _extract_lab_cls(student, args)
+        p1_seeds = tuple(seeds[:3]) if len(seeds) >= 3 else tuple(seeds)
+        summary['pillar1'] = {}
+        def _p1_eval_fn(yt, yp, mk):
+            r = log_accs_from_preds(y_true=yt, y_pred=yp, mask=mk, T=ep,
+                                    eval_funcs=args.eval_funcs, print_output=False, args=args)
+            return r[0], r[1], r[2]
+        for split, (xf, yf) in cls_splits.items():
+            p1 = eval_pillar1_split(
+                xf, yf, xl_fin, yl_fin,
+                args.num_classes, args.num_labeled_classes,
+                _p1_eval_fn, seeds=p1_seeds,
+            )
+            summary['pillar1'][split] = p1
+            k10 = p1['knn10']
+            cw, ew, wd = p1['cap_ward'], p1['eb_ward'], p1['ward']
+            args.logger.info(
+                f'[FINAL — PILLAR1] {split}: 10NN={k10["all"]:.2f} ({k10["old"]:.2f}/{k10["new"]:.2f}) | '
+                f'CapWard={cw["all"]:.2f}±{cw["all_std"]:.2f} ({cw["old"]:.2f}/{cw["new"]:.2f}, Leak={cw["leak"]:.1f}%) | '
+                f'EBWard={ew["all"]:.2f}±{ew["all_std"]:.2f} ({ew["old"]:.2f}/{ew["new"]:.2f}, Leak={ew["leak"]:.1f}%) | '
+                f'Ward={wd["all"]:.2f}±{wd["all_std"]:.2f} ({wd["old"]:.2f}/{wd["new"]:.2f}, Leak={wd["leak"]:.1f}%)'
+            )
     with open(os.path.join(args.log_dir, 'final_metrics.json'), 'w', encoding='utf-8') as f:
         json.dump(summary, f, indent=2)
     args.logger.info(f'[FINAL] written {os.path.join(args.log_dir, "final_metrics.json")}')
@@ -1068,6 +1234,22 @@ def build_parser():
                         help='LP-FT: linear ramp epochs for backbone LR after warmup (0 = immediate step to bb_lr_scale).')
     parser.add_argument('--bb_lr_scale', type=float, default=1.0,
                         help='LP-FT: post-ramp backbone LR scale factor in (0, 1].')
+
+    # Pillar 2 v2 (EB-Ward / Cap-Ward): Projection-Space EB-FNM + D_U-only EB-Prior
+    parser.add_argument('--enable_eb_v2', action='store_true', default=False,
+                        help='Enable Pillar 2 v2 (D_U-only EB-Prior + Projection-Space EB-FNM).')
+    parser.add_argument('--eb_no_prior', action='store_true', default=False,
+                        help='Disable D_U-only EB-Prior (keep vanilla me_max) when --enable_eb_v2 is set.')
+    parser.add_argument('--eb_no_fnm', action='store_true', default=False,
+                        help='Disable projection-space EB-FNM when --enable_eb_v2 is set.')
+    parser.add_argument('--eb_mode', type=str, default='cap_ward', choices=['cap_ward', 'eb_ward', 'ward'])
+    parser.add_argument('--eb_kappa', type=float, default=1.5)
+    parser.add_argument('--eb_overcluster_ratio', type=int, default=2)
+    parser.add_argument('--eb_prior_power', type=float, default=0.75)
+    parser.add_argument('--eb_refresh_freq', type=int, default=10)
+    parser.add_argument('--eb_fnm_start', type=int, default=5)
+    parser.add_argument('--eb_final_eval', action='store_true', default=False,
+                        help='Also run final Pillar 1 (CapWard/EBWard/Ward + 10-NN) eval even if --enable_eb_v2 is off.')
     return parser
 
 
