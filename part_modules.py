@@ -157,9 +157,15 @@ class PartFusedModel(nn.Module):
         self.last_global_logits = None
         self.last_cls = None
 
-    def forward(self, images):
-        from backbone_adapter import forward_backbone_tokens
-        cls, patches, _ = forward_backbone_tokens(self.backbone, images)
+    def forward(self, images, frozen_tokens=None, grad_from_block=0):
+        if frozen_tokens is not None:
+            from backbone_adapter import forward_blocks_from, split_cls_patches
+            x = forward_blocks_from(frozen_tokens, self.backbone, grad_from_block)
+            x = self.backbone.norm(x)
+            cls, patches = split_cls_patches(x, self.backbone)
+        else:
+            from backbone_adapter import forward_backbone_tokens
+            cls, patches, _ = forward_backbone_tokens(self.backbone, images)
         proj, global_logits = self.projector(cls)
         r_norm, _ = self.part_module(patches.detach() if self.detach_patches else patches)
         g_part, _, _ = self.part_bank(r_norm)

@@ -71,7 +71,16 @@ def _dev(x):
 
 
 def _autocast(enabled):
-    return torch.autocast(device_type=DEVICE.type, enabled=bool(enabled))
+    use = bool(enabled) and DEVICE.type == 'cuda'
+    if hasattr(torch, 'amp') and hasattr(torch.amp, 'autocast'):
+        return torch.amp.autocast('cuda', dtype=torch.float16, enabled=use)
+    return torch.cuda.amp.autocast(enabled=use)
+
+
+def _make_grad_scaler():
+    if hasattr(torch, 'amp') and hasattr(torch.amp, 'GradScaler'):
+        return torch.amp.GradScaler('cuda')
+    return torch.cuda.amp.GradScaler()
 
 
 def _has_parts(model):
@@ -241,7 +250,7 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
     fp16_scaler = None
     if args.fp16:
         if DEVICE.type == 'cuda':
-            fp16_scaler = torch.cuda.amp.GradScaler()
+            fp16_scaler = _make_grad_scaler()
         else:
             args.logger.warning('[FP16] requested but no CUDA device: running fp32.')
 
@@ -381,74 +390,104 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
             images = _dev(torch.cat(images, dim=0))
 
             with _autocast(fp16_scaler is not None):
-                student_proj, student_out = student(images)
-                # Native SimGCD losses always run on the GLOBAL logits.
-                native_out = student.last_global_logits if use_parts else student_out
                 _teacher_warm = int(getattr(args, 'teacher_warmup_epoch', 0) or 0)
-                if teacher is not None and epoch >= _teacher_warm:
+                _run_teacher = teacher is not None and epoch >= _teacher_warm
+                _share_prefix = (_run_teacher and (not args.teacher_fused)
+                                 and int(getattr(args, 'grad_from_block', 0) or 0) > 0)
+                if _share_prefix:
+                    from backbone_adapter import (forward_frozen_prefix,
+                                                  forward_blocks_from,
+                                                  split_cls_patches)
                     with torch.no_grad():
-                        _, teacher_out = teacher(images)
+                        frozen_x = forward_frozen_prefix(_backbone_of(student), images, args.grad_from_block)
+                    if use_parts:
+                        student_proj, student_out = student(images, frozen_tokens=frozen_x,
+                                                            grad_from_block=args.grad_from_block)
+                    else:
+                        s_tok = student[0].norm(forward_blocks_from(frozen_x, student[0], args.grad_from_block))
+                        s_cls, _ = split_cls_patches(s_tok, student[0])
+                        student_proj, student_out = student[1](s_cls)
+                    # Native SimGCD losses always run on the GLOBAL logits.
+                    native_out = student.last_global_logits if use_parts else student_out
+                    with torch.no_grad():
+                        t_tok = teacher[0].norm(forward_blocks_from(frozen_x, teacher[0], args.grad_from_block))
+                        t_cls, _ = split_cls_patches(t_tok, teacher[0])
+                        _, teacher_out = teacher[1](t_cls)
                 else:
-                    teacher_out = native_out.detach()
+                    student_proj, student_out = student(images)
+                    # Native SimGCD losses always run on the GLOBAL logits.
+                    native_out = student.last_global_logits if use_parts else student_out
+                    if _run_teacher:
+                        with torch.no_grad():
+                            _, teacher_out = teacher(images)
+                    else:
+                        teacher_out = native_out.detach()
 
-                # clustering, sup
-                sup_logits = torch.cat([f[mask_lab] for f in (native_out / 0.1).chunk(2)], dim=0)
-                sup_labels = torch.cat([class_labels[mask_lab] for _ in range(2)], dim=0)
-                cls_loss = nn.CrossEntropyLoss()(sup_logits, sup_labels)
+            # Upcast forward outputs to fp32 so low-temp softmax, me_max_loss, and SupCon run in exact fp32
+            # (matches BaCon AMP design; prevents fp16 rounding drift while preserving full Tensor Core speed).
+            student_proj = student_proj.float()
+            student_out = student_out.float()
+            native_out = native_out.float()
+            teacher_out = teacher_out.float()
 
-                # clustering, unsup
-                cluster_loss = cluster_criterion(native_out, teacher_out, epoch)
-                avg_probs = (native_out / 0.1).softmax(dim=1).mean(dim=0)
-                me_max_loss = - torch.sum(torch.log(avg_probs**(-avg_probs))) + math.log(float(len(avg_probs)))
-                cluster_loss += args.memax_weight * me_max_loss
+            # clustering, sup
+            sup_logits = torch.cat([f[mask_lab] for f in (native_out / 0.1).chunk(2)], dim=0)
+            sup_labels = torch.cat([class_labels[mask_lab] for _ in range(2)], dim=0)
+            cls_loss = nn.CrossEntropyLoss()(sup_logits, sup_labels)
 
-                # represent learning, unsup
-                contrastive_logits, contrastive_labels = info_nce_logits(features=student_proj, device=DEVICE)
-                contrastive_loss = torch.nn.CrossEntropyLoss()(contrastive_logits, contrastive_labels)
+            # clustering, unsup
+            cluster_loss = cluster_criterion(native_out, teacher_out, epoch)
+            avg_probs = (native_out / 0.1).softmax(dim=1).mean(dim=0)
+            me_max_loss = - torch.sum(torch.log(avg_probs**(-avg_probs))) + math.log(float(len(avg_probs)))
+            cluster_loss += args.memax_weight * me_max_loss
 
-                # representation learning, sup
-                student_proj = torch.cat([f[mask_lab].unsqueeze(1) for f in student_proj.chunk(2)], dim=1)
-                student_proj = torch.nn.functional.normalize(student_proj, dim=-1)
-                sup_con_labels = class_labels[mask_lab]
-                sup_con_loss = SupConLoss()(student_proj, labels=sup_con_labels)
+            # represent learning, unsup
+            contrastive_logits, contrastive_labels = info_nce_logits(features=student_proj, device=DEVICE)
+            contrastive_loss = torch.nn.CrossEntropyLoss()(contrastive_logits, contrastive_labels)
 
-                pstr = ''
-                pstr += f'cls_loss: {cls_loss.item():.4f} '
-                pstr += f'cluster_loss: {cluster_loss.item():.4f} '
-                pstr += f'sup_con_loss: {sup_con_loss.item():.4f} '
-                pstr += f'contrastive_loss: {contrastive_loss.item():.4f} '
+            # representation learning, sup
+            student_proj = torch.cat([f[mask_lab].unsqueeze(1) for f in student_proj.chunk(2)], dim=1)
+            student_proj = torch.nn.functional.normalize(student_proj, dim=-1)
+            sup_con_labels = class_labels[mask_lab]
+            sup_con_loss = SupConLoss()(student_proj, labels=sup_con_labels)
 
-                loss = 0
-                loss += (1 - args.sup_weight) * cluster_loss + args.sup_weight * cls_loss
-                loss += (1 - args.sup_weight) * contrastive_loss + args.sup_weight * sup_con_loss
-                comp['cls'].update(cls_loss.item())
-                comp['cluster'].update(cluster_loss.item())
-                comp['supcon'].update(sup_con_loss.item())
-                comp['con'].update(contrastive_loss.item())
+            pstr = ''
+            pstr += f'cls_loss: {cls_loss.item():.4f} '
+            pstr += f'cluster_loss: {cluster_loss.item():.4f} '
+            pstr += f'sup_con_loss: {sup_con_loss.item():.4f} '
+            pstr += f'contrastive_loss: {contrastive_loss.item():.4f} '
 
-                # F4 dose control: extra labeled CE on the global head, no parts.
-                if args.xce_weight > 0:
-                    loss = loss + args.xce_weight * cls_loss
-                    comp['xce'].update(cls_loss.item())
-                    pstr += f'xce: {cls_loss.item():.4f} '
+            loss = 0
+            loss += (1 - args.sup_weight) * cluster_loss + args.sup_weight * cls_loss
+            loss += (1 - args.sup_weight) * contrastive_loss + args.sup_weight * sup_con_loss
+            comp['cls'].update(cls_loss.item())
+            comp['cluster'].update(cluster_loss.item())
+            comp['supcon'].update(sup_con_loss.item())
+            comp['con'].update(contrastive_loss.item())
 
-                if use_parts:
-                    aux_logits = torch.cat([f[mask_lab] for f in (student_out / 0.1).chunk(2)], dim=0)
-                    aux_loss = nn.CrossEntropyLoss()(aux_logits, sup_labels)
-                    loss = loss + args.aux_weight * aux_loss
-                    comp['aux'].update(aux_loss.item())
-                    pstr += f'aux_fused: {aux_loss.item():.4f} '
+            # F4 dose control: extra labeled CE on the global head, no parts.
+            if args.xce_weight > 0:
+                loss = loss + args.xce_weight * cls_loss
+                comp['xce'].update(cls_loss.item())
+                pstr += f'xce: {cls_loss.item():.4f} '
 
-                    a = part_bank.get_gates()
-                    loss_gate, _, _ = compute_gate_reg_loss(a)
-                    loss = loss + 0.05 * loss_gate
-                    comp['gate'].update(loss_gate.item())
-                    pstr += f'gate: {loss_gate.item():.4f} '
-                    if use_cap and cap_target is not None:
-                        loss_cap = compute_dist_adaptive_gate_loss(a, cap_target)
-                        loss = loss + args.cap_weight * loss_cap
-                        comp['cap'].update(loss_cap.item())
-                        pstr += f'cap: {loss_cap.item():.4f} '
+            if use_parts:
+                aux_logits = torch.cat([f[mask_lab] for f in (student_out / 0.1).chunk(2)], dim=0)
+                aux_loss = nn.CrossEntropyLoss()(aux_logits, sup_labels)
+                loss = loss + args.aux_weight * aux_loss
+                comp['aux'].update(aux_loss.item())
+                pstr += f'aux_fused: {aux_loss.item():.4f} '
+
+                a = part_bank.get_gates()
+                loss_gate, _, _ = compute_gate_reg_loss(a)
+                loss = loss + 0.05 * loss_gate
+                comp['gate'].update(loss_gate.item())
+                pstr += f'gate: {loss_gate.item():.4f} '
+                if use_cap and cap_target is not None:
+                    loss_cap = compute_dist_adaptive_gate_loss(a, cap_target)
+                    loss = loss + args.cap_weight * loss_cap
+                    comp['cap'].update(loss_cap.item())
+                    pstr += f'cap: {loss_cap.item():.4f} '
 
             loss_record.update(loss.item(), class_labels.size(0))
             optimizer.zero_grad(set_to_none=True)
@@ -514,47 +553,50 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
 
         # ---------------- evaluation (F1) ----------------
         kf = int(args.kmeans_eval_freq)
+        ef = int(getattr(args, 'eval_freq', 1) or 1)
         do_km = kf > 0 and (epoch % kf == 0 or epoch == args.epochs - 1)
-        args.logger.info('Testing on unlabelled examples in the training data...')
-        res_u, out_u = test(student, unlabelled_train_loader, epoch, 'Train ACC Unlabelled', args,
-                            kmeans=do_km, kmeans_seeds=kmeans_seeds_epoch, return_preds=True)
-        args.logger.info('Testing on disjoint test set...')
-        res_t, out_t = test(student, test_loader, epoch, 'Test ACC', args,
-                            kmeans=do_km, kmeans_seeds=kmeans_seeds_epoch, return_preds=True)
-        h_u, h_t = res_u['head'], res_t['head']
-        args.logger.info('Train Accuracies: All {:.4f} | Old {:.4f} | New {:.4f}'.format(*h_u[:3]))
-        args.logger.info('Test Accuracies: All {:.4f} | Old {:.4f} | New {:.4f}'.format(*h_t[:3]))
-        for split, res in (('D_U ', res_u), ('Test', res_t)):
-            args.logger.info(f'[EVAL ep{epoch}] {split} ' + ' | '.join(
-                f'{k} {_fmt(res[k])}' for k in EVAL_HEADS if k in res)
-                + f'  (primary={args.eval_primary})')
+        do_eval = (ef > 0 and epoch % ef == 0) or (epoch == args.epochs - 1) or do_km
+        if do_eval:
+            args.logger.info('Testing on unlabelled examples in the training data...')
+            res_u, out_u = test(student, unlabelled_train_loader, epoch, 'Train ACC Unlabelled', args,
+                                kmeans=do_km, kmeans_seeds=kmeans_seeds_epoch, return_preds=True)
+            args.logger.info('Testing on disjoint test set...')
+            res_t, out_t = test(student, test_loader, epoch, 'Test ACC', args,
+                                kmeans=do_km, kmeans_seeds=kmeans_seeds_epoch, return_preds=True)
+            h_u, h_t = res_u['head'], res_t['head']
+            args.logger.info('Train Accuracies: All {:.4f} | Old {:.4f} | New {:.4f}'.format(*h_u[:3]))
+            args.logger.info('Test Accuracies: All {:.4f} | Old {:.4f} | New {:.4f}'.format(*h_t[:3]))
+            for split, res in (('D_U ', res_u), ('Test', res_t)):
+                args.logger.info(f'[EVAL ep{epoch}] {split} ' + ' | '.join(
+                    f'{k} {_fmt(res[k])}' for k in EVAL_HEADS if k in res)
+                    + f'  (primary={args.eval_primary})')
 
-        hist_rec = {
-            'epoch': epoch,
-            'phase': ep_phase,
-            'mult': float(ep_mult),
-            'lr_head': float(lr_head),
-            'lr_bb': float(lr_bb),
-            'bb_rel_drift': bb_rel_drift,
-            'du': _pack_eval_block(res_u, out_u.get('mmf')),
-            'test': _pack_eval_block(res_t, out_t.get('mmf')),
-        }
-        with open(hist_path, 'a', encoding='utf-8') as hf:
-            hf.write(json.dumps(hist_rec) + '\n')
+            hist_rec = {
+                'epoch': epoch,
+                'phase': ep_phase,
+                'mult': float(ep_mult),
+                'lr_head': float(lr_head),
+                'lr_bb': float(lr_bb),
+                'bb_rel_drift': bb_rel_drift,
+                'du': _pack_eval_block(res_u, out_u.get('mmf')),
+                'test': _pack_eval_block(res_t, out_t.get('mmf')),
+            }
+            with open(hist_path, 'a', encoding='utf-8') as hf:
+                hf.write(json.dumps(hist_rec) + '\n')
 
-        # F2: oracle tracking only (selected on test/D_U labels -> never report).
-        prim = args.eval_primary
-        for split, res, key in (('D_U', res_u, '_oracle_du'), ('Test', res_t, '_oracle_test')):
-            if prim not in res:
-                continue
-            best = getattr(args, key, None)
-            if best is None or res[prim][0] > best[1][0]:
-                setattr(args, key, (epoch, res[prim]))
-                args.logger.info(f'[ORACLE-BEST {split}] {prim} {_fmt(res[prim])} at ep{epoch} '
-                                 '(chosen with labels -> diagnostics only, DO NOT REPORT)')
-                if args.save_best_ckpt and split == 'Test':
-                    torch.save({'model': student.state_dict(), 'epoch': epoch + 1},
-                               args.model_path + '.oracle_test.pt')
+            # F2: oracle tracking only (selected on test/D_U labels -> never report).
+            prim = args.eval_primary
+            for split, res, key in (('D_U', res_u, '_oracle_du'), ('Test', res_t, '_oracle_test')):
+                if prim not in res:
+                    continue
+                best = getattr(args, key, None)
+                if best is None or res[prim][0] > best[1][0]:
+                    setattr(args, key, (epoch, res[prim]))
+                    args.logger.info(f'[ORACLE-BEST {split}] {prim} {_fmt(res[prim])} at ep{epoch} '
+                                     '(chosen with labels -> diagnostics only, DO NOT REPORT)')
+                    if args.save_best_ckpt and split == 'Test':
+                        torch.save({'model': student.state_dict(), 'epoch': epoch + 1},
+                                   args.model_path + '.oracle_test.pt')
 
         if use_parts and (epoch % 10 == 0 or epoch == args.epochs - 1):
             with torch.no_grad():
@@ -673,35 +715,39 @@ def train(student, train_loader, test_loader, unlabelled_train_loader, args):
         if scheduler_gate is not None:
             scheduler_gate.step()
 
-        save_dict = {
-            'model': student.state_dict(),
-            'optimizer': optimizer.state_dict(),
-            'epoch': epoch + 1,
-            'fix_version': FIX_VERSION,
-            'm1_version': M1_VERSION,
-        }
-        if bb_init is not None:
-            save_dict['bb_init'] = bb_init
-        if optimizer_part is not None:
-            save_dict['optimizer_part'] = optimizer_part.state_dict()
-            save_dict['optimizer_gate'] = optimizer_gate.state_dict()
-        if teacher is not None:
-            save_dict['teacher'] = teacher.state_dict()
-        if pseudo_on:
-            save_dict['pseudo_state'] = {
-                'samples': all_pseudo_samples, 'pseudo_iteration': pseudo_iteration,
-                'novel_iteration': args._novel_iteration, 'novel_prev_dbi': args._novel_prev_dbi,
-                'novel_dim_members': {int(k): sorted(int(u) for u in v)
-                                      for k, v in (args._novel_dim_members or {}).items()},
-                'used': sorted(int(u) for u in used_pseudo_uq_idxs)}
-        torch.save(save_dict, args.model_path)
-        args.logger.info('model saved to {}.'.format(args.model_path))
+        hit_budget = (args.max_hours > 0 and epoch < args.epochs - 1
+                      and time.time() - args._train_t0 > args.max_hours * 3600)
+        sf = int(getattr(args, 'save_freq', 1) or 1)
+        if hit_budget or epoch == args.epochs - 1 or (sf > 0 and (epoch + 1) % sf == 0):
+            save_dict = {
+                'model': student.state_dict(),
+                'optimizer': optimizer.state_dict(),
+                'epoch': epoch + 1,
+                'fix_version': FIX_VERSION,
+                'm1_version': M1_VERSION,
+            }
+            if bb_init is not None:
+                save_dict['bb_init'] = bb_init
+            if optimizer_part is not None:
+                save_dict['optimizer_part'] = optimizer_part.state_dict()
+                save_dict['optimizer_gate'] = optimizer_gate.state_dict()
+            if teacher is not None:
+                save_dict['teacher'] = teacher.state_dict()
+            if pseudo_on:
+                save_dict['pseudo_state'] = {
+                    'samples': all_pseudo_samples, 'pseudo_iteration': pseudo_iteration,
+                    'novel_iteration': args._novel_iteration, 'novel_prev_dbi': args._novel_prev_dbi,
+                    'novel_dim_members': {int(k): sorted(int(u) for u in v)
+                                          for k, v in (args._novel_dim_members or {}).items()},
+                    'used': sorted(int(u) for u in used_pseudo_uq_idxs)}
+            torch.save(save_dict, args.model_path)
+            args.logger.info('model saved to {}.'.format(args.model_path))
         snaps = getattr(args, '_snapshot_epochs', set())
         if (epoch + 1) in snaps:
             torch.save({'model': student.state_dict(), 'epoch': epoch + 1, 'fix_version': FIX_VERSION},
                        args.model_path.replace('.pt', f'.snap_ep{epoch + 1:03d}.pt'))
 
-        if args.max_hours > 0 and epoch < args.epochs - 1 and time.time() - args._train_t0 > args.max_hours * 3600:
+        if hit_budget:
             args.logger.info(f'Time budget reached ({args.max_hours:.2f}h) — stopping at epoch {epoch} '
                              '(resumable with --resume <model.pt>). Run is INCOMPLETE: no final metrics.')
             return student
@@ -793,16 +839,20 @@ def test(model, test_loader, epoch, save_name, args, kmeans=False, kmeans_seeds=
     use_parts = _has_parts(model)
     num_lab = len(args.train_classes)
     head_p, glob_p, tgt, uqs, cls_f, cat_f = [], [], [], [], [], []
+    use_amp = bool(getattr(args, 'fp16', False))
     for images, label, uq_idx in tqdm(test_loader, disable=not getattr(args, 'tqdm', True)):
         images = _dev(images)
-        if use_parts:
-            _, logits = model(images)
-            glob = model.last_global_logits
-            cls = model.last_cls
-        else:
-            cls = model[0](images)
-            _, logits = model[1](cls)
-            glob = logits
+        with _autocast(use_amp):
+            if use_parts:
+                _, logits = model(images)
+                glob = model.last_global_logits
+                cls = model.last_cls
+            else:
+                cls = model[0](images)
+                _, logits = model[1](cls)
+                glob = logits
+        logits = logits.float()
+        glob = glob.float()
         head_p.append(logits.argmax(1).cpu().numpy())
         glob_p.append(glob.argmax(1).cpu().numpy())
         tgt.append(np.asarray(label.cpu() if torch.is_tensor(label) else label).reshape(-1))
@@ -955,6 +1005,11 @@ def build_parser():
     parser.add_argument('--eval_primary', type=str, default='head', choices=list(EVAL_HEADS),
                         help='number used for summaries/oracle lines. head = argmax of the model output '
                              '(SimGCD protocol); same meaning with and without parts.')
+    parser.add_argument('--eval_freq', type=int, default=1,
+                        help='Run head/global eval every N epochs (+ last epoch & kmeans epochs). '
+                             'Does not affect training trajectory; speeds up Kaggle runs significantly.')
+    parser.add_argument('--save_freq', type=int, default=1,
+                        help='Save resumable model.pt every N epochs (+ last epoch & time-budget stop).')
     parser.add_argument('--kmeans_eval_freq', type=int, default=10,
                         help='K-means heads every N epochs (+ last epoch). 0 = only in the final eval.')
     parser.add_argument('--final_kmeans_seeds', type=str, default='0,1,2,3,4')

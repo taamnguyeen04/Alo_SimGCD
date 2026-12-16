@@ -32,7 +32,7 @@ if hasattr(sys.stdout, "reconfigure"):
 
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
-from kaggle_run_simgcd import CONFIG_MAPPING, FIXED_LT_DATASETS, IMB_SPLIT_DIR, RECIPES, map_dataset_name  # noqa: E402
+from kaggle_run_simgcd import CONFIG_MAPPING, FIXED_LT_DATASETS, IMB_SPLIT_DIR, RECIPES, map_dataset_name, resolve_imb_split_dir  # noqa: E402
 
 CODE_FILES = ["kaggle_run_simgcd.py", "train.py", "lpft.py", "model.py", "part_modules.py", "pseudo.py",
               "teacher.py", "backbone_adapter.py", "dist_est.py", "config.py"]
@@ -82,9 +82,10 @@ def build_bundle_b64(dataset, imb_ratio):
                     p = Path(root) / f
                     add(p, p.relative_to(REPO).as_posix())
         if imb_ratio is not None and dataset in IMB_SPLIT_DIR:
-            split = REPO / "data_uq_idxs_bacon" / IMB_SPLIT_DIR[dataset].format(imb=imb_ratio)
+            split = resolve_imb_split_dir(REPO, dataset, imb_ratio)
             for p in sorted(split.iterdir()):
-                add(p, p.relative_to(REPO).as_posix())
+                if p.is_file():
+                    add(p, p.relative_to(REPO).as_posix())
         if dataset == "imagenet_100":
             sp_dir = REPO / "splits" / "imagenet100"
             if sp_dir.is_dir():
@@ -105,15 +106,18 @@ def main():
     ap.add_argument("--recipe", choices=list(RECIPES), default="none")
     ap.add_argument("--epochs", type=int, default=200)
     ap.add_argument("--batch-size", "--batch_size", dest="batch_size", type=int, default=128)
-    ap.add_argument("--num-workers", "--num_workers", dest="num_workers", type=int, default=4)
+    ap.add_argument("--num-workers", "--num_workers", dest="num_workers", type=int, default=2)
     ap.add_argument("--lr", type=float, default=0.1)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--backbone", default="dinov2_vitb14")
     ap.add_argument("--eval-primary", dest="eval_primary", default="head",
                     choices=["head", "global", "km_cls", "km_concat"])
+    ap.add_argument("--eval-freq", dest="eval_freq", type=int, default=10)
+    ap.add_argument("--save-freq", dest="save_freq", type=int, default=10)
     ap.add_argument("--kmeans-eval-freq", dest="kmeans_eval_freq", type=int, default=20)
     ap.add_argument("--time-budget-hours", dest="time_budget_hours", type=float, default=8.5)
-    ap.add_argument("--fp16", action="store_true")
+    ap.add_argument("--fp16", action=argparse.BooleanOptionalAction, default=True,
+                    help="Safe AMP FP16 (forward fp16, losses fp32). Pass --no-fp16 for pure fp32.")
     ap.add_argument("--use-momentum-teacher", dest="use_momentum_teacher", action="store_true")
     ap.add_argument("--aux-detach-global", dest="aux_detach_global", action="store_true")
     ap.add_argument("--aux-detach-patches", dest="aux_detach_patches", action="store_true")
@@ -145,13 +149,15 @@ def main():
                    "--epochs", str(a.epochs), "--batch-size", str(a.batch_size),
                    "--num-workers", str(a.num_workers), "--lr", str(a.lr), "--seed", str(a.seed),
                    "--backbone", a.backbone, "--eval-primary", a.eval_primary,
+                   "--eval-freq", str(a.eval_freq), "--save-freq", str(a.save_freq),
                    "--time-budget-hours", str(a.time_budget_hours), "--run-name", run_name,
-                   "--kmeans-eval-freq", str(a.kmeans_eval_freq)]
+                   "--kmeans-eval-freq", str(a.kmeans_eval_freq),
+                   "--fp16" if a.fp16 else "--no-fp16"]
     if a.recipe != "none":
         runner_args += ["--recipe", a.recipe]
     if a.imb_ratio is not None:
         runner_args += ["--imb-ratio", str(a.imb_ratio)]
-    for flag, on in (("--fp16", a.fp16), ("--use-momentum-teacher", a.use_momentum_teacher),
+    for flag, on in (("--use-momentum-teacher", a.use_momentum_teacher),
                      ("--aux-detach-global", a.aux_detach_global),
                      ("--aux-detach-patches", a.aux_detach_patches)):
         if on:

@@ -45,7 +45,25 @@ _DATASET_ALIASES = {
 MEMAX = {"cub": 2.0, "scars": 1.0, "aircraft": 1.0, "cifar100": 4.0, "cifar10": 1.0,
          "imagenet_100": 1.0}
 # Datasets whose loader reads data_uq_idxs_bacon long-tail splits in THIS repo
-IMB_SPLIT_DIR = {"cub": "cub200_k100_imb{imb}", "scars": "cars196_k98_imb{imb}"}
+# (prefers unified SSB-LT split *_ssb_* when present, falling back to legacy).
+IMB_SPLIT_DIR = {
+    "cub": ("cub200_ssb_k100_imb{imb}", "cub200_k100_imb{imb}"),
+    "scars": ("cars196_ssb_k98_imb{imb}", "cars196_k98_imb{imb}"),
+    "aircraft": ("aircraft_ssb_k50_imb{imb}", "aircraft_k80_imb{imb}"),
+}
+
+
+def resolve_imb_split_dir(bundle_root, dataset_name, imb_ratio):
+    tpls = IMB_SPLIT_DIR.get(dataset_name)
+    if tpls is None:
+        return None
+    if isinstance(tpls, str):
+        tpls = (tpls,)
+    for tpl in tpls:
+        cand = bundle_root / "data_uq_idxs_bacon" / tpl.format(imb=imb_ratio)
+        if cand.is_dir():
+            return cand
+    return bundle_root / "data_uq_idxs_bacon" / tpls[0].format(imb=imb_ratio)
 # Datasets with fixed long-tail split files (e.g. splits/imagenet100/*.txt; --imb-ratio optional)
 FIXED_LT_DATASETS = {"imagenet_100"}
 ENV_VAR = {"cub": "SIMGCD_CUB_ROOT", "scars": "SIMGCD_SCARS_ROOT", "aircraft": "SIMGCD_AIRCRAFT_ROOT",
@@ -351,6 +369,8 @@ def build_command(a):
            "--exp_name", a.run_name,
            "--exact_log_dir",
            "--eval_primary", a.eval_primary,
+           "--eval_freq", str(a.eval_freq),
+           "--save_freq", str(a.save_freq),
            "--kmeans_eval_freq", str(a.kmeans_eval_freq),
            "--no_tqdm",
            "--print_freq", "50"]
@@ -383,11 +403,10 @@ def validate(cmd, bundle_root, a):
     if bad:
         raise SystemExit(f"[runner] unknown train.py flags: {bad}")
     if a.imb_ratio is not None and a.dataset_name not in FIXED_LT_DATASETS:
-        tpl = IMB_SPLIT_DIR.get(a.dataset_name)
-        if tpl is None:
+        split_dir = resolve_imb_split_dir(bundle_root, a.dataset_name, a.imb_ratio)
+        if split_dir is None:
             raise SystemExit(f"[runner] --imb-ratio is not wired for {a.dataset_name} in this repo "
-                             "(only cub, scars, imagenet_100). Refusing to train a balanced split under an imb name.")
-        split_dir = bundle_root / "data_uq_idxs_bacon" / tpl.format(imb=a.imb_ratio)
+                             "(only cub, scars, aircraft, imagenet_100). Refusing to train a balanced split under an imb name.")
         if not split_dir.is_dir():
             raise SystemExit(f"[runner] missing split dir {split_dir} in the bundle")
     if a.dataset_name == "imagenet_100":
@@ -409,17 +428,22 @@ def main():
     p.add_argument("--recipe", choices=list(RECIPES), default="none")
     p.add_argument("--epochs", type=int, default=200)
     p.add_argument("--batch-size", dest="batch_size", type=int, default=128)
-    p.add_argument("--num-workers", dest="num_workers", type=int, default=4)
+    p.add_argument("--num-workers", dest="num_workers", type=int, default=2)
     p.add_argument("--lr", type=float, default=0.1)
     p.add_argument("--memax-weight", dest="memax_weight", type=float, default=None)
     p.add_argument("--backbone", default="dinov2_vitb14")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--eval-primary", dest="eval_primary", default="head",
                    choices=["head", "global", "km_cls", "km_concat"])
+    p.add_argument("--eval-freq", dest="eval_freq", type=int, default=10,
+                   help="Head/global eval every N epochs (+ last epoch). Zero training impact.")
+    p.add_argument("--save-freq", dest="save_freq", type=int, default=10,
+                   help="Save resumable model.pt every N epochs (+ last epoch & timeout).")
     p.add_argument("--kmeans-eval-freq", dest="kmeans_eval_freq", type=int, default=20,
                    help="K-means diagnostics every N epochs (CPU K-means is slow on Kaggle); final eval always runs")
     p.add_argument("--time-budget-hours", dest="time_budget_hours", type=float, default=8.5)
-    p.add_argument("--fp16", action="store_true")
+    p.add_argument("--fp16", action=argparse.BooleanOptionalAction, default=True,
+                   help="Safe AMP FP16 (forward in fp16, all losses in fp32). Use --no-fp16 for pure fp32.")
     p.add_argument("--use-momentum-teacher", dest="use_momentum_teacher", action="store_true")
     p.add_argument("--teacher-m0", dest="teacher_m0", type=float, default=0.996)
     p.add_argument("--aux-detach-global", dest="aux_detach_global", action="store_true")

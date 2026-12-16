@@ -144,19 +144,27 @@ def get_train_val_indices(train_dataset, val_split=0.2):
     return train_idxs, val_idxs
 
 
-def get_cub_imb_class_splits(imb_ratio):
-    """Known/novel classes read straight from the precomputed BaCon split.
+def _resolve_cub_split_dir(imb_ratio):
+    imb_ratio = int(imb_ratio)
+    ssb_dir = os.path.join('data_uq_idxs_bacon', f'cub200_ssb_k100_imb{imb_ratio}')
+    if os.path.isdir(ssb_dir):
+        return ssb_dir
+    legacy_dir = os.path.join('data_uq_idxs_bacon', f'cub200_k100_imb{imb_ratio}')
+    if os.path.isdir(legacy_dir):
+        return legacy_dir
+    raise FileNotFoundError(f'Precomputed CUB imbalance split not found: {ssb_dir} (or {legacy_dir})')
 
-    Eval identity MUST match supervision: SSB classes do NOT apply when an
-    imb split is used (overlap is only ~45/100). Positional indices in the
-    .pt files address the sorted-image_id train ordering with 0-based
-    targets (label-1) — same convention as make_cub_lt_splits.py and
-    CustomCub2011 below (target-1).
+
+def get_cub_imb_class_splits(imb_ratio):
+    """Known/novel classes read straight from the precomputed CUB LT split.
+
+    Prefers the unified SSB-LT split (cub200_ssb_k100_imb{IR}) when present,
+    falling back to legacy cub200_k100_imb{IR}. Positional indices in the .pt
+    files address the sorted-image_id train ordering with 0-based targets.
     """
     imb_ratio = int(imb_ratio)
-    split_dir = os.path.join('data_uq_idxs_bacon', f'cub200_k100_imb{imb_ratio}')
-    if not os.path.isdir(split_dir):
-        raise FileNotFoundError(f'Precomputed CUB imbalance split not found: {split_dir}')
+    split_dir = _resolve_cub_split_dir(imb_ratio)
+    print(f'[SPLIT] CUB LT split_dir={split_dir}', flush=True)
     l_k = torch.load(os.path.join(split_dir, 'l_k_uq_idxs.pt'),
                      map_location='cpu', weights_only=False)
     unl_k = torch.load(os.path.join(split_dir, 'unl_k_uq_idxs.pt'),
@@ -192,9 +200,7 @@ def get_cub_datasets(train_transform, test_transform, train_classes=range(160), 
         if not isinstance(imb_ratio, int):
             imb_ratio = int(imb_ratio)
 
-        split_dir = os.path.join('data_uq_idxs_bacon', f'cub200_k100_imb{imb_ratio}')
-        if not os.path.isdir(split_dir):
-            raise FileNotFoundError(f'Precomputed CUB imbalance split not found: {split_dir}')
+        split_dir = _resolve_cub_split_dir(imb_ratio)
 
         l_k = np.array(torch.load(os.path.join(split_dir, 'l_k_uq_idxs.pt'),
                                     map_location='cpu', weights_only=False))
