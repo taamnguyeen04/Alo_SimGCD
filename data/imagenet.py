@@ -95,21 +95,10 @@ def _concat_lt_datasets(parts):
 
 
 def resolve_imagenet100_split_txts(root):
-    """Locate BaCon ImageNet-100 LT train/test .txt files (CMC .jpg or standard .JPEG)."""
-    is_cmc = (
-        (root and os.path.exists(os.path.join(root, 'train', 'n02869837', 'n02869837_000000.jpg')))
-        or not (root and os.path.exists(os.path.join(root, 'train', 'n02869837', 'n02869837_7193.JPEG')))
-    )
-    train_names = (
-        ('imageNet_100_LT_train_cmc.txt', 'imageNet_100_LT_train.txt')
-        if is_cmc else
-        ('imageNet_100_LT_train.txt', 'imageNet_100_LT_train_cmc.txt')
-    )
-    test_names = (
-        ('ImageNet_100_test_cmc.txt', 'ImageNet_100_test.txt')
-        if is_cmc else
-        ('ImageNet_100_test.txt', 'ImageNet_100_test_cmc.txt')
-    )
+    """Locate BaCon ImageNet-100 LT train/test .txt files matching BaCon v5 exactly
+    (supports standard ILSVRC .JPEG padded/unpadded, CMC _000000.jpg, and renamed layouts)."""
+    from data.LT_dataset import resolve_in_synset_dir
+
     search_dirs = [
         os.path.join(_REPO_ROOT, 'splits', 'imagenet100'),
         os.path.join('splits', 'imagenet100'),
@@ -121,17 +110,48 @@ def resolve_imagenet100_split_txts(root):
         search_dirs.append(root)
     search_dirs.append('/kaggle/input/imagenet100-cmc')
 
-    def _find(candidates):
-        for fname in candidates:
-            for d in search_dirs:
-                p = os.path.join(d, fname)
-                if os.path.isfile(p):
-                    return p
-        raise FileNotFoundError(
-            f'Could not find ImageNet-100 split file ({candidates}) in {search_dirs}'
-        )
+    def _find_opt(fname):
+        for d in search_dirs:
+            p = os.path.join(d, fname)
+            if os.path.isfile(p):
+                return p
+        return None
 
-    return _find(train_names), _find(test_names)
+    std_tr = _find_opt('imageNet_100_LT_train.txt')
+    std_te = _find_opt('ImageNet_100_test.txt')
+    cmc_tr = _find_opt('imageNet_100_LT_train_cmc.txt')
+    cmc_te = _find_opt('ImageNet_100_test_cmc.txt')
+
+    use_cmc = False
+    if cmc_tr is not None:
+        with open(cmc_tr, encoding='utf-8') as f:
+            first_cmc = f.readline().strip().split()[0]
+        if root and os.path.isfile(os.path.join(root, first_cmc)):
+            use_cmc = True
+        elif std_tr is not None:
+            with open(std_tr, encoding='utf-8') as f:
+                first_std = f.readline().strip().split()[0]
+            std_exists = bool(root and os.path.isfile(os.path.join(root, first_std)))
+            if not std_exists and root:
+                p_parts = first_std.replace('\\', '/').strip('/').split('/')
+                if len(p_parts) >= 3:
+                    std_exists = resolve_in_synset_dir(os.path.join(root, p_parts[0], p_parts[1]), p_parts[2]) is not None
+            if not std_exists:
+                use_cmc = True
+        else:
+            use_cmc = True
+
+    if use_cmc and cmc_tr is not None:
+        te = cmc_te or std_te
+        if te is not None:
+            return cmc_tr, te
+    if std_tr is not None and std_te is not None:
+        return std_tr, std_te
+    if cmc_tr is not None and cmc_te is not None:
+        return cmc_tr, cmc_te
+    raise FileNotFoundError(
+        f'Could not find ImageNet-100 split txt files in {search_dirs}'
+    )
 
 
 def get_train_val_indices(train_dataset, val_split=0.2):
