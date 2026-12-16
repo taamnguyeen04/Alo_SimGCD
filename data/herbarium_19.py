@@ -1,6 +1,5 @@
 import os
 
-import torch
 import torchvision
 import numpy as np
 from copy import deepcopy
@@ -43,34 +42,6 @@ def _resolve_herb_subdir(root, kind='train'):
             f"Checked: {cands}"
         )
     return None
-
-
-def _resolve_herbarium_split_dir(imb_ratio):
-    imb_ratio = int(imb_ratio)
-    split_dir = os.path.join('data_uq_idxs_bacon', f'herbarium19_k341_imb{imb_ratio}')
-    if os.path.isdir(split_dir):
-        return split_dir
-    raise FileNotFoundError(f'Precomputed Herbarium-19 imbalance split not found: {split_dir}')
-
-
-def get_herbarium_imb_class_splits(imb_ratio):
-    """Known/novel classes read from precomputed BaCon Herbarium-19 LT split (exact BaCon parity)."""
-    split_dir = _resolve_herbarium_split_dir(imb_ratio)
-    print(f'[SPLIT] Herbarium-19 LT split_dir={split_dir}', flush=True)
-    l_k = np.asarray(torch.load(os.path.join(split_dir, 'l_k_uq_idxs.pt'),
-                                map_location='cpu', weights_only=False), dtype=np.int64)
-    unl_k = np.asarray(torch.load(os.path.join(split_dir, 'unl_k_uq_idxs.pt'),
-                                  map_location='cpu', weights_only=False), dtype=np.int64)
-    unl_unk = np.asarray(torch.load(os.path.join(split_dir, 'unl_unk_uq_idxs.pt'),
-                                    map_location='cpu', weights_only=False), dtype=np.int64)
-    train_dir = _resolve_herb_subdir(herbarium_dataroot, kind='train')
-    targets = np.asarray(torchvision.datasets.ImageFolder(train_dir).targets, dtype=np.int64)
-    known = sorted(set(targets[l_k].tolist()) | set(targets[unl_k].tolist()))
-    novel = sorted(set(targets[unl_unk].tolist()))
-    assert len(known) == 341 and len(novel) == 342, \
-        f'herbarium19 imb{imb_ratio}: expected 341/342 classes, got {len(known)}/{len(novel)}'
-    assert not (set(known) & set(novel)), 'herbarium19 imb split known/novel overlap!'
-    return known, novel
 
 class HerbariumDataset19(torchvision.datasets.ImageFolder):
 
@@ -142,38 +113,10 @@ def get_train_val_indices(train_dataset, val_instances_per_class=5):
 
 
 def get_herbarium_datasets(train_transform, test_transform, train_classes=range(500), prop_train_labels=0.8,
-                            seed=0, split_train_val=False, imb_ratio=None):
+                            seed=0, split_train_val=False):
 
     train_dir = _resolve_herb_subdir(herbarium_dataroot, kind='train')
     val_dir = _resolve_herb_subdir(herbarium_dataroot, kind='val')
-
-    if imb_ratio is not None:
-        split_dir = _resolve_herbarium_split_dir(imb_ratio)
-        l_k = np.asarray(torch.load(os.path.join(split_dir, 'l_k_uq_idxs.pt'),
-                                    map_location='cpu', weights_only=False), dtype=np.int64)
-        unl_k = np.asarray(torch.load(os.path.join(split_dir, 'unl_k_uq_idxs.pt'),
-                                      map_location='cpu', weights_only=False), dtype=np.int64)
-        unl_unk = np.asarray(torch.load(os.path.join(split_dir, 'unl_unk_uq_idxs.pt'),
-                                        map_location='cpu', weights_only=False), dtype=np.int64)
-
-        train_dataset = HerbariumDataset19(transform=train_transform, root=train_dir)
-        train_dataset_labelled = subsample_dataset(deepcopy(train_dataset), l_k)
-        train_dataset_unlabelled = subsample_dataset(
-            deepcopy(train_dataset),
-            np.concatenate([unl_k, unl_unk]).astype(np.int64),
-        )
-        if val_dir is not None:
-            test_dataset = HerbariumDataset19(transform=test_transform, root=val_dir)
-        else:
-            test_dataset = deepcopy(train_dataset_unlabelled)
-            test_dataset.transform = test_transform
-
-        return {
-            'train_labelled': train_dataset_labelled,
-            'train_unlabelled': train_dataset_unlabelled,
-            'val': None,
-            'test': test_dataset,
-        }
 
     np.random.seed(seed)
 

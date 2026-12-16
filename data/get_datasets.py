@@ -111,18 +111,13 @@ def get_class_splits(args):
     elif args.dataset_name == 'herbarium_19':
 
         args.image_size = 224
-        if getattr(args, 'imb_ratio', None) is not None:
-            from data.herbarium_19 import get_herbarium_imb_class_splits
-            args.train_classes, args.unlabeled_classes = \
-                get_herbarium_imb_class_splits(args.imb_ratio)
-        else:
-            herb_path_splits = os.path.join(osr_split_dir, 'herbarium_19_class_splits.pkl')
+        herb_path_splits = os.path.join(osr_split_dir, 'herbarium_19_class_splits.pkl')
 
-            with open(herb_path_splits, 'rb') as handle:
-                class_splits = pickle.load(handle)
+        with open(herb_path_splits, 'rb') as handle:
+            class_splits = pickle.load(handle)
 
-            args.train_classes = class_splits['Old']
-            args.unlabeled_classes = class_splits['New']
+        args.train_classes = class_splits['Old']
+        args.unlabeled_classes = class_splits['New']
 
     elif args.dataset_name == 'imagenet_100':
 

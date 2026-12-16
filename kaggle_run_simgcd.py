@@ -53,7 +53,6 @@ IMB_SPLIT_DIR = {
     "cub": ("cub200_ssb_k100_imb{imb}", "cub200_k100_imb{imb}"),
     "scars": ("cars196_ssb_k98_imb{imb}", "cars196_k98_imb{imb}"),
     "aircraft": ("aircraft_ssb_k50_imb{imb}", "aircraft_k80_imb{imb}"),
-    "herbarium_19": ("herbarium19_k341_imb{imb}",),
 }
 
 
@@ -68,8 +67,8 @@ def resolve_imb_split_dir(bundle_root, dataset_name, imb_ratio):
         if cand.is_dir():
             return cand
     return bundle_root / "data_uq_idxs_bacon" / tpls[0].format(imb=imb_ratio)
-# Datasets with fixed long-tail split files (e.g. splits/imagenet100/*.txt; --imb-ratio optional)
-FIXED_LT_DATASETS = {"imagenet_100"}
+# Datasets with fixed natural/predefined long-tail split files (no --imb-ratio needed)
+FIXED_LT_DATASETS = {"imagenet_100", "herbarium_19"}
 ENV_VAR = {"cub": "SIMGCD_CUB_ROOT", "scars": "SIMGCD_SCARS_ROOT", "aircraft": "SIMGCD_AIRCRAFT_ROOT",
            "cifar100": "SIMGCD_CIFAR100_ROOT", "cifar10": "SIMGCD_CIFAR10_ROOT",
            "imagenet_100": "SIMGCD_IMAGENET_ROOT", "herbarium_19": "SIMGCD_HERBARIUM_ROOT"}
