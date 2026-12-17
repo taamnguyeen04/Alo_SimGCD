@@ -1,4 +1,4 @@
-"""Summarize all completed A6000 Kill-Test, 200-ep Trajectory, and Herb19/CIFAR100-LT Audit results."""
+"""Summarize all completed A6000/Modal Kill-Test, 200-ep Trajectory, and Herb19/CIFAR100-LT Audit results."""
 from __future__ import annotations
 
 import argparse
@@ -42,25 +42,32 @@ def main() -> None:
     curves = sorted(root.glob("*/epoch_curve.csv"))
     if curves:
         print("\n=== 2. Training Milestones (Test Primary + D_U Secondary, 3-Seed Locked Eval) ===")
-        hdr = f"{'Run Name':30s} {'Ep':>4s} | {'HEAD':>5s} {'RAW+KM':>7s} {'uFew':>5s} {'PLDA+CW':>8s} {'H50+CW':>7s} | {'Orc':>5s} {'10NN':>5s} | {'DU P+CW(M/m)':>13s}"
+        hdr = (
+            f"{'Run Name':30s} {'Ep':>4s} | {'HEAD':>5s} {'RAW+KM':>6s} {'uFew':>5s} "
+            f"{'RAW+CW':>6s} {'PLDA+CW':>7s} {'H50+CW':>6s} | {'Orc':>4s} {'10NN':>4s} | {'DU R_CW/P_CW':>13s}"
+        )
         print(hdr)
         print("-" * len(hdr))
         all_rows: List[Dict] = []
+        fieldnames: List[str] = []
         for cp in curves:
             with open(cp, newline="", encoding="utf-8") as f:
                 for r in csv.DictReader(f):
                     all_rows.append(r)
+                    for k in r.keys():
+                        if k not in fieldnames:
+                            fieldnames.append(k)
                     print(
                         f"{r['run_name']:30s} {int(r['epoch']):4d} | "
-                        f"{float(r['head_te_mac']):5.2f} {float(r['raw_te_km']):7.2f} {float(r['raw_te_km_ufew']):5.1f} "
-                        f"{float(r['plda_te_cw']):8.2f} {float(r['hyb50_te_cw']):7.2f} | "
-                        f"{float(r['raw_te_orc']):5.1f} {float(r['raw_te_10nn']):5.1f} | "
-                        f"{float(r['plda_du_cw_mac']):6.2f}/{float(r['plda_du_cw_mic']):<6.2f}"
+                        f"{float(r['head_te_mac']):5.2f} {float(r['raw_te_km']):6.2f} {float(r['raw_te_km_ufew']):5.1f} "
+                        f"{float(r['raw_te_cw']):6.2f} {float(r['plda_te_cw']):7.2f} {float(r['hyb50_te_cw']):6.2f} | "
+                        f"{float(r['raw_te_orc']):4.1f} {float(r['raw_te_10nn']):4.1f} | "
+                        f"{float(r['raw_du_cw_mac']):6.2f}/{float(r['plda_du_cw_mac']):<6.2f}"
                     )
         agg = root / "all_milestones_summary.csv"
         if all_rows:
             with open(agg, "w", newline="", encoding="utf-8") as f:
-                w = csv.DictWriter(f, fieldnames=list(all_rows[0].keys()))
+                w = csv.DictWriter(f, fieldnames=fieldnames, restval="")
                 w.writeheader()
                 w.writerows(all_rows)
             print(f"\nSaved combined CSV -> {agg}")
@@ -73,7 +80,7 @@ def main() -> None:
         fm = s["final_metrics"]
         print(
             f"  [DONE] {s['run_name']:30s} ({s['train_sec']/60.0:5.1f} min) -> "
-            f"TE RAW+KM={fm['raw_te_km']:.2f}, PLDA+CW={fm['plda_te_cw']:.2f}, H50+CW={fm['hyb50_te_cw']:.2f}"
+            f"TE RAW+KM={fm['raw_te_km']:.2f}, RAW+CW={fm['raw_te_cw']:.2f}, PLDA+CW={fm['plda_te_cw']:.2f}, H50+CW={fm['hyb50_te_cw']:.2f}"
         )
 
 
