@@ -137,26 +137,30 @@ def fit_hyb50_space(
     x_du: np.ndarray,
     x_test: np.ndarray,
     eb_m: float = 5.0,
+    xl_cov: Optional[np.ndarray] = None,
+    yl_cov: Optional[np.ndarray] = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Fixed lambda=0.50 2-Pass Equal-Density Shared-Pool Hybrid PLDA (strictly zero leakage)."""
     dev = _device()
     xl, xu, xt = l2_norm(x_lab), l2_norm(x_du), l2_norm(x_test)
+    xlc = l2_norm(xl_cov) if xl_cov is not None else xl
+    ylc = np.asarray(yl_cov, dtype=np.int64) if yl_cov is not None else np.asarray(y_lab, dtype=np.int64)
     x_all = np.concatenate([xl, xu], axis=0)
     xa64 = x_all.astype(np.float64)
     mu = xa64.mean(axis=0, keepdims=True)
     st = ((xa64 - mu).T @ (xa64 - mu)) / max(len(xa64) - 1, 1)
     st = 0.5 * (st + st.T)
 
-    # Class-balanced EB Sigma_W on D_L
+    # Class-balanced EB Sigma_W on D_L (or held-out D_L^val when provided)
     D = xl.shape[1]
     sw_l = np.zeros((D, D), dtype=np.float64)
     tot_w, n_eff_l = 0.0, 0.0
-    for k in np.unique(y_lab):
-        m = (y_lab == k)
+    for k in np.unique(ylc):
+        m = (ylc == k)
         nk = int(m.sum())
         if nk < 2:
             continue
-        xk = xl[m].astype(np.float64)
+        xk = xlc[m].astype(np.float64)
         dk = xk - xk.mean(axis=0, keepdims=True)
         wk = (nk - 1.0) / ((nk - 1.0) + eb_m)
         sw_l += wk * ((dk.T @ dk) / float(nk - 1))
@@ -167,9 +171,10 @@ def fit_hyb50_space(
     sw_l = 0.5 * (sw_l / tot_w + (sw_l / tot_w).T)
 
     # Pass-1 PLDA_L
-    tr0 = SpectralOpenWorldFilter(mode="wiener", shrinkage="oas", gamma_floor=1.0, wiener_p=0.5, eb_m=eb_m).fit(xl, y_lab, xu)
-    z_all = np.concatenate([tr0.transform(xl), tr0.transform(xu)], axis=0)
-    n_l, n = len(xl), len(z_all)
+    tr0 = SpectralOpenWorldFilter(mode="wiener", shrinkage="oas", gamma_floor=1.0, wiener_p=0.5, eb_m=eb_m).fit(xlc, ylc, xu)
+    z_all = np.concatenate([tr0.transform(xlc), tr0.transform(xu)], axis=0)
+    xa_pool64 = np.concatenate([xlc, xu], axis=0).astype(np.float64)
+    n_l, n = len(xlc), len(z_all)
     k_eff = min(5, max(1, n - 1))
 
     zt = torch.as_tensor(z_all, dtype=torch.float32, device=dev)
@@ -214,7 +219,7 @@ def fit_hyb50_space(
             ss, dd = ss[keep], dd[keep]
         w = 0.5 * (node_w[ss] + node_w[dd])
         wn = w / max(float(w.sum()), 1e-12)
-        diff = xa64[ss] - xa64[dd]
+        diff = xa_pool64[ss] - xa_pool64[dd]
         cov = 0.5 * ((diff * wn[:, None]).T @ diff)
         ne = float((w.sum() ** 2) / max(float((w ** 2).sum()), 1e-12))
         return 0.5 * (cov + cov.T), ne
@@ -278,9 +283,13 @@ def eval_locked_3seed(
     logits_test: Optional[np.ndarray] = None,
     seeds: Tuple[int, ...] = (0, 1, 2),
     include_hyb50: bool = True,
+    xl_cov: Optional[np.ndarray] = None,
+    yl_cov: Optional[np.ndarray] = None,
 ) -> Dict[str, float]:
     """Unified locked 3-seed evaluator (Held-Out Test primary + D_U secondary)."""
     xl, xu, xt = l2_norm(xl), l2_norm(xu), l2_norm(xt)
+    xlc = l2_norm(xl_cov) if xl_cov is not None else xl
+    ylc = np.asarray(yl_cov, dtype=np.int64) if yl_cov is not None else np.asarray(yl, dtype=np.int64)
     counts = np.bincount(np.concatenate([yl, yu]), minlength=C)
 
     out: Dict[str, float] = {}
@@ -298,13 +307,13 @@ def eval_locked_3seed(
     out["raw_te_er"] = round(effective_rank(xt), 1)
     out["raw_te_dsib"] = round(d_sib_ufew(xt, yt, C, K, counts), 4)
 
-    tr_p = SpectralOpenWorldFilter(mode="wiener", shrinkage="oas", gamma_floor=1.0, wiener_p=0.5).fit(xl, yl, xu)
+    tr_p = SpectralOpenWorldFilter(mode="wiener", shrinkage="oas", gamma_floor=1.0, wiener_p=0.5).fit(xlc, ylc, xu)
     spaces = {
         "raw": (xl, xu, xt),
         "plda": (tr_p.transform(xl), tr_p.transform(xu), tr_p.transform(xt)),
     }
     if include_hyb50:
-        spaces["hyb50"] = fit_hyb50_space(xl, yl, xu, xt)
+        spaces["hyb50"] = fit_hyb50_space(xl, yl, xu, xt, xl_cov=xlc, yl_cov=ylc)
 
     for tag, (xls, xus, xts) in spaces.items():
         te_km, te_cw, te_ew = [], [], []

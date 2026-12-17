@@ -1,10 +1,13 @@
-"""Linux/A6000 Multi-Epoch Kill-Test & 200-Epoch Validation Trainer (SimGCD + Online PLDA vs NO-PLDA Controls).
+"""Linux/A6000/Modal Multi-Epoch Kill-Test & 200-Epoch Validation Trainer (SimGCD + Online PLDA vs NO-PLDA Controls).
 
 Strictly zero-leakage & zero test-based checkpoint selection:
-- Supports --eval_epochs "15,30,60,100,200" to log intermediate milestones (HEAD, RAW+KM, PLDA+CapW, Hyb50+CapW,
-  Oracle, 10-NN, D_U) into epoch_curve.csv AND saves final_features.npz + summary.json at FINAL epoch.
-- Supports --sowf_mode {raw, wiener, dual_pow, eb_sat} so NO-PLDA controls (T=I) run through the exact same code!
-- Runs directly from repo root (Alo_SimGCD worktree); zero hardcoded Windows paths.
+- Supports --dataset {aircraft, scars, cub, imagenet_100, herbarium_19, cifar100}.
+- Supports --val_frac (e.g. 0.20) for Stratified Held-Out D_L^val: holds out val_frac of each Known class (>=4 samples)
+  from SGD training and uses ONLY D_L^val for OnlineSOWFBuffer.refresh() and post-hoc PLDA Sigma_W (zero supervised shrinkage!).
+- Supports --sowf_mode {raw, wiener, dual_pow, eb_sat} + --auto_match_tau so NO-PLDA controls (T=I) run through the exact
+  same code with fair scale-matched temperature computed solely from epoch-0 (D_L, D_U).
+- Supports --eval_epochs "15,30,60,100,200" to log milestones into epoch_curve.csv AND saves final_features.npz + summary.json.
+- Crash-resumable: skips runs with existing summary.json unless --overwrite is passed.
 """
 from __future__ import annotations
 
@@ -13,18 +16,20 @@ import csv
 import json
 import os
 import random
+import shutil
 import sys
+import tempfile
 import time
 from copy import deepcopy
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.optim import SGD, lr_scheduler
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -38,10 +43,14 @@ from backbone_adapter import (
     set_finetune_blocks,
     split_cls_patches,
 )
+from config import cifar_100_root
 from data.augmentations import get_transform
+from data.cifar import CustomCIFAR100
+from data.data_utils import MergedDataset
 from data.get_datasets import get_class_splits, get_datasets
 from model import ContrastiveLearningViewGenerator, DINOHead, DistillLoss, SupConLoss, get_params_groups, info_nce_logits
 from sowf_a6000.eval_suite import eval_locked_3seed
+from sowf_a6000.spectral_filter import SpectralOpenWorldFilter
 from sowf_a6000.swgt_losses import OnlineSOWFBuffer, spectral_relational_distill_loss
 
 
@@ -54,6 +63,109 @@ class _DictRemap:
 
     def __call__(self, x: int) -> int:
         return self.mapping[int(x)]
+
+
+def _normalize_cifar_root(root: str, target_subfolder: str = "cifar-100-python") -> str:
+    clean = str(root).rstrip("/\\")
+    if clean.endswith(target_subfolder):
+        return os.path.dirname(clean)
+    if os.path.isdir(os.path.join(clean, target_subfolder)):
+        return clean
+    if os.path.isfile(os.path.join(clean, "train")) and os.path.isfile(os.path.join(clean, "test")):
+        proxy_dir = os.path.join(tempfile.gettempdir(), f"sowf_cifar_proxy_{os.getpid()}")
+        sub_dir = os.path.join(proxy_dir, target_subfolder)
+        os.makedirs(proxy_dir, exist_ok=True)
+        if not os.path.exists(sub_dir):
+            try:
+                os.symlink(clean, sub_dir, target_is_directory=True)
+            except Exception:
+                shutil.copytree(clean, sub_dir)
+        return proxy_dir
+    os.makedirs(clean, exist_ok=True)
+    return clean
+
+
+def _build_cifar100_lt_datasets(train_tf, test_tf, imb_ratio: int):
+    """Load BaCon CIFAR-100-LT (K=80, C=100, IR=50/100) into exact SimGCD dataset contract."""
+    c_root = _normalize_cifar_root(cifar_100_root)
+    tr_train_view = CustomCIFAR100(root=c_root, train=True, transform=train_tf, download=True)
+    tr_test_view = CustomCIFAR100(root=c_root, train=True, transform=test_tf, download=False)
+    te_full = CustomCIFAR100(root=c_root, train=False, transform=test_tf, download=False)
+    sp_dir = REPO_ROOT / "data_uq_idxs_bacon" / f"cifar100_k80_imb{imb_ratio}"
+
+    def _load_idx(fn: str) -> List[int]:
+        obj = torch.load(sp_dir / fn, map_location="cpu", weights_only=False)
+        return [int(x) for x in (obj.tolist() if torch.is_tensor(obj) else list(obj))]
+
+    lk = _load_idx("l_k_uq_idxs.pt")
+    uk = _load_idx("unl_k_uq_idxs.pt")
+    un = _load_idx("unl_unk_uq_idxs.pt")
+    du = uk + un
+
+    all_targets = np.asarray(tr_train_view.targets, dtype=np.int64)
+    known_cls = sorted(int(c) for c in np.unique(all_targets[lk]))
+    novel_cls = sorted(int(c) for c in range(100) if c not in set(known_cls))
+    K, C = len(known_cls), len(known_cls) + len(novel_cls)
+    remap = _DictRemap({cls: i for i, cls in enumerate(known_cls + novel_cls)})
+    for ds in (tr_train_view, tr_test_view, te_full):
+        ds.target_transform = remap
+
+    lab_train_ds = Subset(tr_train_view, lk)
+    unl_train_ds = Subset(tr_train_view, du)
+    train_dataset = MergedDataset(labelled_dataset=lab_train_ds, unlabelled_dataset=unl_train_ds)
+    lab_test_ds = Subset(tr_test_view, lk)
+    du_test_ds = Subset(tr_test_view, du)
+    return train_dataset, te_full, du_test_ds, lab_test_ds, K, C
+
+
+def _stratified_holdout_indices(labels: np.ndarray, val_frac: float, seed: int) -> Tuple[List[int], List[int]]:
+    """Deterministic class-stratified split of D_L into (D_L^tr, D_L^val).
+
+    Any class with n_k >= 4 holds out max(2, round(n_k * val_frac)) samples (leaving >= 2 for training),
+    guaranteeing unbiased within-class covariance on every non-tiny Known class without losing coverage.
+    """
+    rng = np.random.default_rng(seed)
+    tr_idx: List[int] = []
+    val_idx: List[int] = []
+    for k in sorted(int(c) for c in np.unique(labels)):
+        idx_k = np.where(labels == k)[0]
+        perm = rng.permutation(idx_k)
+        nk = len(perm)
+        if nk >= 4:
+            n_val = max(2, int(round(nk * val_frac)))
+            n_val = min(n_val, nk - 2)
+            val_idx.extend(perm[:n_val].tolist())
+            tr_idx.extend(perm[n_val:].tolist())
+        else:
+            tr_idx.extend(perm.tolist())
+    return sorted(tr_idx), sorted(val_idx)
+
+
+def _compute_scale_matched_tau(
+    xl: np.ndarray,
+    yl: np.ndarray,
+    xu: np.ndarray,
+    base_tau_t: float,
+    dual_beta: float = 0.20,
+    seed: int = 0,
+) -> Tuple[float, float]:
+    """Compute zero-leakage epoch-0 off-diagonal cosine std ratio std(RAW) / std(SOWF_dual_pow)."""
+    tr = SpectralOpenWorldFilter(mode="dual_pow", shrinkage="oas", dual_beta=dual_beta).fit(xl, yl, xu)
+    xs = tr.transform(xu)
+    rng = np.random.default_rng(seed)
+    n_sub = min(1024, len(xu))
+    idx = rng.choice(len(xu), size=n_sub, replace=False)
+
+    def _off_std(z: np.ndarray) -> float:
+        zn = z / np.maximum(np.linalg.norm(z, axis=1, keepdims=True), 1e-12)
+        s = zn @ zn.T
+        m = ~np.eye(len(zn), dtype=bool)
+        return float(s[m].std())
+
+    r_std = _off_std(xu[idx])
+    w_std = max(_off_std(xs[idx]), 1e-6)
+    ratio = r_std / w_std
+    return float(base_tau_t * ratio), float(ratio)
 
 
 def seed_everything(seed: int) -> None:
@@ -111,9 +223,14 @@ def extract_features_and_logits(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser("A6000 SimGCD Multi-Epoch Kill-Test & 200-ep Trainer")
+    p = argparse.ArgumentParser("A6000/Modal SimGCD Multi-Epoch Kill-Test & 200-ep Trainer")
     p.add_argument("--run_name", type=str, required=True)
-    p.add_argument("--dataset", type=str, required=True, choices=["aircraft", "scars", "cub", "imagenet_100", "herbarium_19"])
+    p.add_argument(
+        "--dataset",
+        type=str,
+        required=True,
+        choices=["aircraft", "scars", "cub", "imagenet_100", "herbarium_19", "cifar100"],
+    )
     p.add_argument("--imb_ratio", type=int, default=None)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--epochs", type=int, default=200)
@@ -129,6 +246,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--srd_tau_s", type=float, default=0.15)
     p.add_argument("--srd_tau_t", type=float, default=0.10)
     p.add_argument("--adaptive_srd", action="store_true", default=False)
+    p.add_argument("--auto_match_tau", action="store_true", default=False, help="Auto scale-match tau_t for mode=raw from ep0 (D_L, D_U)")
+    p.add_argument("--val_frac", type=float, default=0.0, help="Stratified holdout fraction of D_L excluded from SGD for unbiased Sigma_W (e.g. 0.20)")
     p.add_argument("--eval_epochs", type=str, default="", help="Comma-separated 1-based epochs to log milestones (e.g. '15,30,60,100,200')")
     p.add_argument("--out_root", type=str, required=True)
     p.add_argument("--overwrite", action="store_true", default=False, help="Re-run even if summary.json already exists")
@@ -154,9 +273,6 @@ def main() -> None:
         image_size=224,
         n_views=2,
     )
-    s_args = get_class_splits(s_args)
-    K = len(s_args.train_classes)
-    C = K + len(s_args.unlabeled_classes)
     eval_milestones = sorted(set(int(x.strip()) for x in args.eval_epochs.split(",") if x.strip()))
     if args.epochs not in eval_milestones:
         eval_milestones.append(args.epochs)
@@ -167,32 +283,56 @@ def main() -> None:
 
     train_tf, test_tf = get_transform("imagenet", image_size=224, args=s_args)
     train_tf = ContrastiveLearningViewGenerator(base_transform=train_tf, n_views=2)
-    train_dataset, test_dataset, unlabelled_test_ds, datasets = get_datasets(args.dataset, train_tf, test_tf, s_args)
 
-    remap = _DictRemap({int(cls): i for i, cls in enumerate(list(s_args.train_classes) + list(s_args.unlabeled_classes))})
-    for ds in (train_dataset.labelled_dataset, train_dataset.unlabelled_dataset, test_dataset, unlabelled_test_ds, datasets["train_labelled"]):
-        if ds is not None:
-            ds.target_transform = remap
-    labelled_test_ds = deepcopy(datasets["train_labelled"])
-    labelled_test_ds.transform = test_tf
+    if args.dataset == "cifar100":
+        ir = int(args.imb_ratio or 100)
+        train_dataset, test_dataset, unlabelled_test_ds, labelled_test_ds, K, C = _build_cifar100_lt_datasets(train_tf, test_tf, ir)
+    else:
+        s_args = get_class_splits(s_args)
+        K = len(s_args.train_classes)
+        C = K + len(s_args.unlabeled_classes)
+        train_dataset, test_dataset, unlabelled_test_ds, datasets = get_datasets(args.dataset, train_tf, test_tf, s_args)
+        remap = _DictRemap({int(cls): i for i, cls in enumerate(list(s_args.train_classes) + list(s_args.unlabeled_classes))})
+        for ds in (train_dataset.labelled_dataset, train_dataset.unlabelled_dataset, test_dataset, unlabelled_test_ds, datasets["train_labelled"]):
+            if ds is not None:
+                ds.target_transform = remap
+        labelled_test_ds = deepcopy(datasets["train_labelled"])
+        labelled_test_ds.transform = test_tf
+
+    pin = DEVICE.type == "cuda"
+    nw_eval = min(4, args.num_workers)
+    lab_eval_loader = DataLoader(labelled_test_ds, num_workers=nw_eval, batch_size=256, shuffle=False, pin_memory=pin)
+    du_eval_loader = DataLoader(unlabelled_test_ds, num_workers=nw_eval, batch_size=256, shuffle=False, pin_memory=pin)
+    test_eval_loader = DataLoader(test_dataset, num_workers=nw_eval, batch_size=256, shuffle=False, pin_memory=pin)
+
+    # Optional Stratified Held-Out D_L^val (excluded from SGD training; used solely for unbiased Sigma_W)
+    val_eval_loader: Optional[DataLoader] = None
+    val_len = 0
+    if args.val_frac > 0.0:
+        # Read exact remapped labels in dataset order
+        all_lab_y = np.concatenate(
+            [np.asarray(b[1].cpu() if torch.is_tensor(b[1]) else b[1], dtype=np.int64).reshape(-1) for b in lab_eval_loader],
+            axis=0,
+        )
+        tr_idx, val_idx = _stratified_holdout_indices(all_lab_y, args.val_frac, seed=args.seed + 42)
+        assert len(set(tr_idx).intersection(set(val_idx))) == 0
+        train_dataset.labelled_dataset = Subset(train_dataset.labelled_dataset, tr_idx)
+        val_eval_loader = DataLoader(Subset(labelled_test_ds, val_idx), num_workers=nw_eval, batch_size=256, shuffle=False, pin_memory=pin)
+        val_len = len(val_idx)
 
     label_len = len(train_dataset.labelled_dataset)
     unlabelled_len = len(train_dataset.unlabelled_dataset)
     sw = [1.0 if i < label_len else label_len / unlabelled_len for i in range(len(train_dataset))]
     sampler = torch.utils.data.WeightedRandomSampler(torch.DoubleTensor(sw), num_samples=len(train_dataset))
-    pin = DEVICE.type == "cuda"
     train_loader = DataLoader(
         train_dataset, num_workers=args.num_workers, batch_size=args.batch_size,
         shuffle=False, sampler=sampler, drop_last=True, pin_memory=pin, persistent_workers=(args.num_workers > 0),
     )
-    lab_eval_loader = DataLoader(labelled_test_ds, num_workers=min(4, args.num_workers), batch_size=256, shuffle=False, pin_memory=pin)
-    du_eval_loader = DataLoader(unlabelled_test_ds, num_workers=min(4, args.num_workers), batch_size=256, shuffle=False, pin_memory=pin)
-    test_eval_loader = DataLoader(test_dataset, num_workers=min(4, args.num_workers), batch_size=256, shuffle=False, pin_memory=pin)
 
     print(
-        f"[START A6000] {args.run_name} | {args.dataset} imb={args.imb_ratio} (C={C}, K={K}) | "
-        f"D_L={label_len} D_U={unlabelled_len} Test={len(test_dataset)} | seed={args.seed} ep={args.epochs} "
-        f"| srd={args.srd_weight}({args.sowf_mode},a={args.anchor_alpha},R={args.sowf_refresh},tau={args.srd_tau_s}/{args.srd_tau_t},adapt={args.adaptive_srd}) "
+        f"[START] {args.run_name} | {args.dataset} imb={args.imb_ratio} (C={C}, K={K}) | "
+        f"D_L_tr={label_len} D_L_val={val_len} D_U={unlabelled_len} Test={len(test_dataset)} | seed={args.seed} ep={args.epochs} "
+        f"| srd={args.srd_weight}({args.sowf_mode},a={args.anchor_alpha},R={args.sowf_refresh},tau={args.srd_tau_s}/{args.srd_tau_t},adapt={args.adaptive_srd},val={args.val_frac}) "
         f"| milestones={eval_milestones}",
         flush=True,
     )
@@ -213,17 +353,23 @@ def main() -> None:
 
     use_srd = args.srd_weight > 0.0
     eff_srd_weight = float(args.srd_weight)
+    eff_tau_t = float(args.srd_tau_t)
     sowf_buf, ep0_blocks, ep0_norm, ref_blocks, ref_norm = None, None, None, None, None
+    cov_loader = val_eval_loader if val_eval_loader is not None else lab_eval_loader
+
     if use_srd:
         sowf_buf = OnlineSOWFBuffer(dim=768, mode=args.sowf_mode, shrinkage="oas", dual_beta=args.sowf_beta).to(DEVICE)
         ep0_blocks, ep0_norm = clone_tail_blocks(backbone, args.grad_from_block)
         ref_blocks, ref_norm = clone_tail_blocks(backbone, args.grad_from_block)
-        xl0, _, yl0 = extract_features_and_logits(backbone, projector, lab_eval_loader)
+        xl0, _, yl0 = extract_features_and_logits(backbone, projector, cov_loader)
         xu0, _, _ = extract_features_and_logits(backbone, projector, du_eval_loader)
         st0 = sowf_buf.refresh(xl0, yl0, xu0, is_epoch0=True)
         if args.adaptive_srd:
             eff_srd_weight = float(args.srd_weight) * ((1.0 - float(st0.get("rho_w", 0.0))) ** 2)
-        print(f"[SOWF ep0] mode={args.sowf_mode} rho_w={st0.get('rho_w', 0.0):.3f} eff_w={eff_srd_weight:.3f}", flush=True)
+        if args.auto_match_tau and args.sowf_mode == "raw":
+            eff_tau_t, ratio = _compute_scale_matched_tau(xl0, yl0, xu0, args.srd_tau_t, dual_beta=args.sowf_beta, seed=args.seed)
+            print(f"[AUTO-TAU] raw/sowf off-diag std ratio={ratio:.3f} -> eff_tau_t={eff_tau_t:.4f}", flush=True)
+        print(f"[SOWF ep0] mode={args.sowf_mode} val_cov={val_len>0} rho_w={st0.get('rho_w', 0.0):.3f} eff_w={eff_srd_weight:.3f} eff_tau_t={eff_tau_t:.3f}", flush=True)
 
     seed_everything(args.seed + 1000)
     t0 = time.time()
@@ -232,11 +378,11 @@ def main() -> None:
     for epoch in range(args.epochs):
         t_ep = time.time()
         if use_srd and epoch > 0 and args.sowf_refresh > 0 and (epoch % args.sowf_refresh == 0):
-            xl_e, _, yl_e = extract_features_and_logits(backbone, projector, lab_eval_loader)
+            xl_e, _, yl_e = extract_features_and_logits(backbone, projector, cov_loader)
             xu_e, _, _ = extract_features_and_logits(backbone, projector, du_eval_loader)
             st_e = sowf_buf.refresh(xl_e, yl_e, xu_e, is_epoch0=False)
             ref_blocks, ref_norm = clone_tail_blocks(backbone, args.grad_from_block)
-            print(f"[SOWF refresh ep{epoch}] mode={args.sowf_mode} rho_w={st_e.get('rho_w', 0.0):.3f}", flush=True)
+            print(f"[SOWF refresh ep{epoch}] mode={args.sowf_mode} val_cov={val_len>0} rho_w={st_e.get('rho_w', 0.0):.3f}", flush=True)
 
         student.train()
         m_tot, m_cls, m_clu, m_srd, n_st = 0.0, 0.0, 0.0, 0.0, 0
@@ -278,7 +424,7 @@ def main() -> None:
             if use_srd:
                 srd_loss = spectral_relational_distill_loss(
                     s_cls.float(), z_ref=r_cls.float(), sowf_buf=sowf_buf, z_ep0=e0_cls.float(),
-                    n_views=2, tau_student=args.srd_tau_s, tau_teacher=args.srd_tau_t,
+                    n_views=2, tau_student=args.srd_tau_s, tau_teacher=eff_tau_t,
                     anchor_alpha=args.anchor_alpha, cross_view=True,
                 )
                 loss = loss + eff_srd_weight * srd_loss
@@ -306,8 +452,19 @@ def main() -> None:
             xl_f, _, yl_f = extract_features_and_logits(backbone, projector, lab_eval_loader)
             xu_f, lu_f, yu_f = extract_features_and_logits(backbone, projector, du_eval_loader)
             xt_f, lt_f, yt_f = extract_features_and_logits(backbone, projector, test_eval_loader)
-            ev = eval_locked_3seed(xl_f, yl_f, xu_f, yu_f, xt_f, yt_f, C=C, K=K, logits_du=lu_f, logits_test=lt_f, seeds=(0, 1, 2))
-            row = {"run_name": args.run_name, "dataset": args.dataset, "seed": args.seed, "epoch": ep1, "sowf_mode": args.sowf_mode, "eff_srd_w": round(eff_srd_weight, 3), **ev}
+            xl_val_f, yl_val_f = None, None
+            if val_eval_loader is not None:
+                xl_val_f, _, yl_val_f = extract_features_and_logits(backbone, projector, val_eval_loader)
+            ev = eval_locked_3seed(
+                xl_f, yl_f, xu_f, yu_f, xt_f, yt_f, C=C, K=K,
+                logits_du=lu_f, logits_test=lt_f, seeds=(0, 1, 2),
+                xl_cov=xl_val_f, yl_cov=yl_val_f,
+            )
+            row = {
+                "run_name": args.run_name, "dataset": args.dataset, "seed": args.seed, "epoch": ep1,
+                "sowf_mode": args.sowf_mode, "val_frac": args.val_frac,
+                "eff_srd_w": round(eff_srd_weight, 3), "eff_tau_t": round(eff_tau_t, 4), **ev,
+            }
             milestone_rows.append(row)
             print(
                 f"  [MILESTONE ep={ep1:03d}] HEAD={ev['head_te_mac']:5.2f} | "
@@ -322,16 +479,19 @@ def main() -> None:
                 w.writeheader()
                 w.writerows(milestone_rows)
             if ep1 == args.epochs:
-                np.savez_compressed(
-                    out_dir / "final_features.npz",
+                save_kw = dict(
                     x_lab=xl_f, y_lab=yl_f, x_du=xu_f, y_du=yu_f, logits_du=lu_f,
                     x_test=xt_f, y_test=yt_f, logits_test=lt_f, num_known=np.int64(K), num_classes=np.int64(C),
                 )
+                if xl_val_f is not None:
+                    save_kw["x_lab_val"] = xl_val_f
+                    save_kw["y_lab_val"] = yl_val_f
+                np.savez_compressed(out_dir / "final_features.npz", **save_kw)
                 summary = {
                     "run_name": args.run_name, "dataset": args.dataset, "imb_ratio": args.imb_ratio,
                     "seed": args.seed, "epochs": args.epochs, "sowf_mode": args.sowf_mode,
-                    "srd_weight": args.srd_weight, "eff_srd_weight": eff_srd_weight,
-                    "anchor_alpha": args.anchor_alpha, "srd_tau_s": args.srd_tau_s, "srd_tau_t": args.srd_tau_t,
+                    "val_frac": args.val_frac, "srd_weight": args.srd_weight, "eff_srd_weight": eff_srd_weight,
+                    "anchor_alpha": args.anchor_alpha, "srd_tau_s": args.srd_tau_s, "eff_tau_t": eff_tau_t,
                     "train_sec": round(time.time() - t0, 1),
                     "final_metrics": ev, "milestones": milestone_rows,
                 }
