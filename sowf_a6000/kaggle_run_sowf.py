@@ -31,7 +31,7 @@ from kaggle_run_simgcd import (  # noqa: E402
 
 def main() -> None:
     p = argparse.ArgumentParser("Kaggle runner for SOWF / SW-GCD")
-    p.add_argument("--host", choices=["simgcd", "bacon"], default="simgcd")
+    p.add_argument("--host", choices=["simgcd", "bacon", "selex"], default="simgcd")
     p.add_argument("--run_name", type=str, required=True)
     p.add_argument("--dataset", type=str, required=True)
     p.add_argument("--imb_ratio", type=int, default=None)
@@ -93,7 +93,11 @@ def main() -> None:
     else:
         a.out_root = str(BUNDLE_ROOT / "sowf_kaggle_dryrun")
 
-    trainer = "sowf_a6000/train_bacon_killtest.py" if a.host == "bacon" else "sowf_a6000/train_simgcd_killtest.py"
+    trainer = {
+        "simgcd": "sowf_a6000/train_simgcd_killtest.py",
+        "bacon": "sowf_a6000/train_bacon_killtest.py",
+        "selex": "sowf_a6000/train_selex_killtest.py",
+    }[a.host]
     cmd = [
         sys.executable, "-u", trainer,
         "--run_name", a.run_name,

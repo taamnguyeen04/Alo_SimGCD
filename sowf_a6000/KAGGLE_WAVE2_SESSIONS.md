@@ -86,6 +86,61 @@ python sowf_a6000/kaggle_push_sowf.py --host bacon --run_name bacon_in100_s0_100
 python sowf_a6000/kaggle_push_sowf.py --host bacon --run_name bacon_in100_s0_100ep_noplda_t0 --dataset imagenet_100 --seed 0 --epochs 100 --srd_weight 2.0 --sowf_mode raw --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --auto_match_tau --eval_epochs 15,50,100
 ```
 
+---
+
+## Wave 4 (+5 Sessions: 3-Seed Aircraft + IN100 `dual_pow`) & Wave 4b (+3 Sessions: CUB `dual_pow` Seed 1)
+```powershell
+python sowf_a6000/kaggle_push_sowf.py --run_name air_s1_200ep_plain --dataset aircraft --imb_ratio 10 --seed 1 --epochs 200 --srd_weight 0.0 --eval_epochs 30,60,100,200
+python sowf_a6000/kaggle_push_sowf.py --run_name air_s2_200ep_plain --dataset aircraft --imb_ratio 10 --seed 2 --epochs 200 --srd_weight 0.0 --eval_epochs 30,60,100,200
+python sowf_a6000/kaggle_push_sowf.py --run_name air_s2_200ep_swgcd --dataset aircraft --imb_ratio 10 --seed 2 --epochs 200 --srd_weight 2.0 --sowf_mode dual_pow --sowf_beta 0.20 --sowf_refresh 10 --anchor_alpha 0.35 --srd_tau_s 0.15 --srd_tau_t 0.10 --eval_epochs 30,60,100,200
+python sowf_a6000/kaggle_push_sowf.py --run_name air_s2_200ep_selfref_raw --dataset aircraft --imb_ratio 10 --seed 2 --epochs 200 --srd_weight 2.0 --sowf_mode raw --sowf_refresh 10 --anchor_alpha 0.35 --srd_tau_s 0.15 --srd_tau_t 0.20 --eval_epochs 30,60,100,200
+python sowf_a6000/kaggle_push_sowf.py --run_name in100_s0_100ep_swgcd_t0d --dataset imagenet_100 --seed 0 --epochs 100 --srd_weight 2.0 --sowf_mode dual_pow --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --eval_epochs 15,30,50,100
+python sowf_a6000/kaggle_push_sowf.py --run_name cub_s1_200ep_plain --dataset cub --imb_ratio 10 --seed 1 --epochs 200 --srd_weight 0.0 --eval_epochs 30,60,100,200
+python sowf_a6000/kaggle_push_sowf.py --run_name cub_s1_200ep_swgcd_t0d --dataset cub --imb_ratio 10 --seed 1 --epochs 200 --srd_weight 2.0 --sowf_mode dual_pow --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --eval_epochs 30,60,100,200
+python sowf_a6000/kaggle_push_sowf.py --run_name cub_s1_200ep_noplda_t0 --dataset cub --imb_ratio 10 --seed 1 --epochs 200 --srd_weight 2.0 --sowf_mode raw --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --auto_match_tau --eval_epochs 30,60,100,200
+```
+
+## Wave 4c (+2 Sessions: Chốt đủ 3 Seed `SW-GCD dual_pow` vs `NO-PLDA` trên **CUB-200**, ~1.5h/lệnh)
+```powershell
+python sowf_a6000/kaggle_push_sowf.py --run_name cub_s2_200ep_swgcd_t0d --dataset cub --imb_ratio 10 --seed 2 --epochs 200 --srd_weight 2.0 --sowf_mode dual_pow --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --eval_epochs 30,60,100,200
+python sowf_a6000/kaggle_push_sowf.py --run_name cub_s2_200ep_noplda_t0 --dataset cub --imb_ratio 10 --seed 2 --epochs 200 --srd_weight 2.0 --sowf_mode raw --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --auto_match_tau --eval_epochs 30,60,100,200
+```
+
+## Wave 5 (+10 Sessions ĐÃ TỰ ĐẨY TRỰC TIẾP 18/12 18:23 trên 5 acc `tam03/tam07/tam08/tam10/tam11`)
+- **`tam03@vegapunk00`** (`~7.65h / 11.4h`): `vegapunk00/sowf-c100-ir100-s0-200ep-swgcd-t0d`, `vegapunk00/sowf-cub-s2-200ep-plain`
+- **`tam07@monkeydluffy314`** (`~5.30h / 9.5h`): `monkeydluffy314/sowf-cars-s1-200ep-plain`, `monkeydluffy314/sowf-cars-s1-200ep-swgcd-a0-w1d`
+- **`tam08@zoroswordsman`** (`~5.30h / 9.5h`): `zoroswordsman/sowf-cars-s1-200ep-noplda-a0-w1`, `zoroswordsman/sowf-cars-s2-200ep-plain`
+- **`tam10@usoppsniper`** (`~5.30h / 9.5h`): `usoppsniper/sowf-cars-s2-200ep-swgcd-a0-w1d`, `usoppsniper/sowf-cars-s2-200ep-noplda-a0-w1`
+- **`tam11@sanjivinsmoker`** (`~5.88h / 9.5h`): `sanjivinsmoker/sowf-cars-s0-200ep-noplda-a0-w1`, `sanjivinsmoker/sowf-air-s0-200ep-noplda-a0`
+
+## Wave 6 (+5 Sessions 18/12 19:12: Cross-Host **BaCon CUB-200** chốt đủ **7/7 bộ** + Ma trận Ablation 2×2 `R=0, a=1.0` trên **Aircraft & Cars**)
+```powershell
+python sowf_a6000/kaggle_push_sowf.py --host bacon --run_name bacon_cub_s0_100ep_plain --dataset cub --imb_ratio 10 --seed 0 --epochs 100 --srd_weight 0.0 --eval_epochs 30,60,100
+python sowf_a6000/kaggle_push_sowf.py --host bacon --run_name bacon_cub_s0_100ep_swgcd_t0d --dataset cub --imb_ratio 10 --seed 0 --epochs 100 --srd_weight 2.0 --sowf_mode dual_pow --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --eval_epochs 30,60,100
+python sowf_a6000/kaggle_push_sowf.py --host bacon --run_name bacon_cub_s0_100ep_noplda_t0 --dataset cub --imb_ratio 10 --seed 0 --epochs 100 --srd_weight 2.0 --sowf_mode raw --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --auto_match_tau --eval_epochs 30,60,100
+python sowf_a6000/kaggle_push_sowf.py --run_name air_s0_200ep_swgcd_t0d --dataset aircraft --imb_ratio 10 --seed 0 --epochs 200 --srd_weight 2.0 --sowf_mode dual_pow --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --eval_epochs 30,60,100,200
+python sowf_a6000/kaggle_push_sowf.py --run_name cars_s0_200ep_swgcd_t0d --dataset scars --imb_ratio 10 --seed 0 --epochs 200 --srd_weight 2.0 --sowf_mode dual_pow --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --eval_epochs 30,60,100,200
+```
+
+## Wave 7 (+5 Sessions 18/12 20:52: Cross-Host #3 **`Alo_SelEx` trên `CUB-200`** + Nhân bản **`BaCon IN100-LT 89.9%` Seed 1**)
+```powershell
+python sowf_a6000/kaggle_push_sowf.py --host selex --run_name selex_cub_s0_100ep_plain --dataset cub --imb_ratio 10 --seed 0 --epochs 100 --srd_weight 0.0 --eval_epochs 30,60,100
+python sowf_a6000/kaggle_push_sowf.py --host selex --run_name selex_cub_s0_100ep_swgcd_t0d --dataset cub --imb_ratio 10 --seed 0 --epochs 100 --srd_weight 2.0 --sowf_mode dual_pow --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --eval_epochs 30,60,100
+python sowf_a6000/kaggle_push_sowf.py --host selex --run_name selex_cub_s0_100ep_noplda_t0 --dataset cub --imb_ratio 10 --seed 0 --epochs 100 --srd_weight 2.0 --sowf_mode raw --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --auto_match_tau --eval_epochs 30,60,100
+python sowf_a6000/kaggle_push_sowf.py --host bacon --run_name bacon_in100_s1_100ep_swgcd_t0w --dataset imagenet_100 --seed 1 --epochs 100 --srd_weight 2.0 --sowf_mode wiener --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --eval_epochs 15,50,100
+python sowf_a6000/kaggle_push_sowf.py --host bacon --run_name bacon_in100_s1_100ep_noplda_t0 --dataset imagenet_100 --seed 1 --epochs 100 --srd_weight 2.0 --sowf_mode raw --sowf_refresh 0 --anchor_alpha 1.00 --adaptive_srd --auto_match_tau --eval_epochs 15,50,100
+```
+
+## Wave 8 (+13 Sessions ĐÃ TỰ ĐẨY TRỰC TIẾP 18/12 21:58 trên 7 acc `tam23/14/12/16/17/22/03`)
+- **`tam23@nguyen214`** (`~6.7h / 9.3h`): `selex_c100_ir50_s0_100ep_noplda_t0`, `abl_c100_ir50_w05`
+- **`tam14@frankyshipwright`** (`~4.4h / 6.5h`): `abl_c100_ir50_w10`, `selex_cars_s0_100ep_swgcd_a0`
+- **`tam12@tonytonychopperr`** (`~4.4h / 6.5h`): `abl_c100_ir50_w40`, `selex_cars_s0_100ep_noplda_a0`
+- **`tam16@jinbehelmsman`** (`~4.95h / 6.5h`): `abl_c100_ir50_tau005`, `bacon_air_s1_100ep_plain`
+- **`tam17@mihawkdracule`** (`~4.95h / 6.5h`): `abl_c100_ir50_tau020`, `bacon_air_s1_100ep_swgcd_a0`
+- **`tam22@kaaydee2004`** (`~4.95h / 6.5h`): `abl_c100_ir50_r10_a05`, `bacon_air_s1_100ep_noplda_a0`
+- **`tam03@vegapunk00`** (`~3.6h / 6.3h`, slot 2 cạnh `c100_ir100_t0d`): `selex_cars_s0_100ep_plain`
+
+
 
 
 

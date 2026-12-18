@@ -113,7 +113,7 @@ def build_bundle_b64(dataset: str, imb_ratio: int | None) -> str:
 
 def main() -> None:
     ap = argparse.ArgumentParser("Push SOWF / SW-GCD job to Kaggle GPU")
-    ap.add_argument("--host", choices=["simgcd", "bacon"], default="simgcd")
+    ap.add_argument("--host", choices=["simgcd", "bacon", "selex"], default="simgcd")
     ap.add_argument("--run_name", type=str, required=True)
     ap.add_argument("--dataset", type=str, required=True)
     ap.add_argument("--imb_ratio", type=int, default=None)
