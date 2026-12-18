@@ -57,9 +57,10 @@ def main() -> None:
                     for k in r.keys():
                         if k not in fieldnames:
                             fieldnames.append(k)
+                    head_v = float(r.get("head_te_mac") or 0.0)
                     print(
                         f"{r['run_name']:30s} {int(r['epoch']):4d} | "
-                        f"{float(r['head_te_mac']):5.2f} {float(r['raw_te_km']):6.2f} {float(r['raw_te_km_ufew']):5.1f} "
+                        f"{head_v:5.2f} {float(r['raw_te_km']):6.2f} {float(r['raw_te_km_ufew']):5.1f} "
                         f"{float(r['raw_te_cw']):6.2f} {float(r['plda_te_cw']):7.2f} {float(r['hyb50_te_cw']):6.2f} | "
                         f"{float(r['raw_te_orc']):4.1f} {float(r['raw_te_10nn']):4.1f} | "
                         f"{float(r['raw_du_cw_mac']):6.2f}/{float(r['plda_du_cw_mac']):<6.2f}"
