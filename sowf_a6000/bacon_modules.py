@@ -103,7 +103,7 @@ def distribution_regularizer(
     frequencies: torch.Tensor,
     *,
     temperature: float = 0.1,
-    power: float = 0.65,
+    power: float = 1.1,
 ) -> torch.Tensor:
     average = (logits / temperature).softmax(dim=1).mean(dim=0)
     adjusted = average / frequencies.clamp_min(1e-12).pow(power)
@@ -121,7 +121,7 @@ def soft_pseudo_label_contrastive_loss(
     logit_adjustment: torch.Tensor,
     num_views: int = 2,
     temperature: float = 0.1,
-    known_sampling_power: float = 0.5,
+    known_sampling_power: float = 0.8,
     novel_sampling_power: float = 0.5,
 ) -> torch.Tensor:
     batch_size = labeled_mask.numel()
@@ -200,5 +200,39 @@ def estimate_bacon_freqs_gpu(
     nov_cids = sorted(set(range(C)) - set(kn_cids))
     nov_sz = np.sort(cluster_counts[nov_cids])[::-1]
     est[K : K + len(nov_sz)] = np.maximum(nov_sz[: C - K], 1.0)
+    dev = device if device is not None else torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    return torch.as_tensor(np.maximum(est, 1.0), dtype=torch.float32, device=dev)
+
+
+def estimate_bacon_freqs_parametric(
+    ll: np.ndarray,
+    yl: np.ndarray,
+    lu: np.ndarray,
+    C: int,
+    K: int,
+    soft_temperature: float = 1.0,
+    device: torch.device | None = None,
+) -> torch.Tensor:
+    """Parametric-Hungarian soft-count frequency estimation (exact prototail-kit BaCon parity, zero novel GT)."""
+    logits = np.concatenate([ll, lu], axis=0).astype(np.float64)
+    n_l = len(ll)
+    scaled = logits / float(soft_temperature)
+    scaled = scaled - scaled.max(axis=1, keepdims=True)
+    exp_logits = np.exp(scaled)
+    probs = exp_logits / np.maximum(exp_logits.sum(axis=1, keepdims=True), 1e-12)
+
+    known_probs = probs[:n_l, :K]
+    onehot = (yl[:, None] == np.arange(K)[None, :]).astype(np.float64)
+    contingency = known_probs.T @ onehot
+    pred_rows, _ = linear_sum_assignment(-contingency)
+    matched_preds = set(int(p) for p in pred_rows)
+
+    soft_counts = probs.sum(axis=0)
+    est = np.ones(C, dtype=np.float64)
+    known_bincount = np.bincount(yl.astype(np.int64), minlength=K)[:K].astype(np.float64)
+    est[:K] = np.maximum(known_bincount, 1.0)
+    unmatched_mass = sorted((float(soft_counts[p]) for p in range(C) if p not in matched_preds), reverse=True)
+    for i, mass in enumerate(unmatched_mass[: max(0, C - K)]):
+        est[K + i] = max(float(mass), 1.0)
     dev = device if device is not None else torch.device("cuda" if torch.cuda.is_available() else "cpu")
     return torch.as_tensor(np.maximum(est, 1.0), dtype=torch.float32, device=dev)

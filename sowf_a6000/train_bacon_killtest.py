@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import os
 import sys
 import time
@@ -30,6 +31,7 @@ if str(REPO_ROOT) not in sys.path:
 from backbone_adapter import (
     forward_blocks_from,
     forward_frozen_prefix,
+    iter_blocks,
     load_backbone,
     set_finetune_blocks,
     split_cls_patches,
@@ -43,6 +45,7 @@ from sowf_a6000.bacon_modules import (
     distribution_logit_adjustment,
     distribution_regularizer,
     estimate_bacon_freqs_gpu,
+    estimate_bacon_freqs_parametric,
     soft_pseudo_label_contrastive_loss,
 )
 from sowf_a6000.eval_suite import eval_locked_3seed
@@ -60,11 +63,49 @@ from sowf_a6000.train_simgcd_killtest import (
 
 def clone_trainable_tail(backbone: nn.Module, grad_from_block: int) -> Tuple[nn.ModuleList, nn.Module]:
     tail_blocks, tail_norm = clone_tail_blocks(backbone, grad_from_block)
-    for m in (tail_blocks, tail_norm):
-        m.train()
-        for p in m.parameters():
-            p.requires_grad = True
+    tail_blocks.train()
+    for p in tail_blocks.parameters():
+        p.requires_grad = True
+    # Keep tail_norm frozen to match set_finetune_blocks(ce_bb, grad_from_block)
+    tail_norm.eval()
+    for p in tail_norm.parameters():
+        p.requires_grad = False
     return tail_blocks, tail_norm
+
+
+def build_ema_ce_teacher(
+    ce_bb: nn.Module,
+    ce_head: CosineClassifier,
+    grad_from_block: int,
+    num_classes: int,
+) -> Tuple[nn.ModuleList, nn.Module, CosineClassifier]:
+    """Build frozen EMA copy of CE tail blocks + norm + CosineClassifier (avoids deepcopy on weight_norm)."""
+    t_blocks, t_norm = clone_tail_blocks(ce_bb, grad_from_block)
+    t_head = CosineClassifier(768, num_classes, norm_last_layer=True).to(DEVICE)
+    t_head.load_state_dict(ce_head.state_dict())
+    t_head.eval()
+    for p in t_head.parameters():
+        p.requires_grad = False
+    return t_blocks, t_norm, t_head
+
+
+@torch.no_grad()
+def ema_update_ce_teacher(
+    t_blocks: nn.ModuleList,
+    t_head: nn.Module,
+    ce_bb: nn.Module,
+    ce_head: nn.Module,
+    grad_from_block: int,
+    m: float,
+) -> None:
+    src_blocks = [blk for i, blk in enumerate(iter_blocks(ce_bb)) if i >= grad_from_block]
+    for t_blk, s_blk in zip(t_blocks, src_blocks):
+        for pt, ps in zip(t_blk.parameters(), s_blk.parameters()):
+            if ps.requires_grad:
+                pt.mul_(m).add_(ps.detach(), alpha=1.0 - m)
+    for pt, ps in zip(t_head.parameters(), ce_head.parameters()):
+        if ps.requires_grad:
+            pt.mul_(m).add_(ps.detach(), alpha=1.0 - m)
 
 
 def snapshot_tail(tail_blocks: nn.ModuleList, tail_norm: nn.Module) -> Tuple[nn.ModuleList, nn.Module]:
@@ -132,7 +173,19 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--batch_size", type=int, default=128)
     p.add_argument("--num_workers", type=int, default=8)
     p.add_argument("--lr", type=float, default=0.1)
+    p.add_argument("--weight_decay", type=float, default=5e-5, help="SGD weight decay (official BaCon bacon.py=5e-5)")
     p.add_argument("--grad_from_block", type=int, default=11)
+    # Official BaCon (NeurIPS 2023) parity hyperparameters (previously hardcoded to non-official values)
+    p.add_argument("--dist_power", type=float, default=1.1, help="BaCon distribution regularizer power p (official=1.1)")
+    p.add_argument("--memax_weight", type=float, default=1.0, help="BaCon distribution regularizer weight (official=1.0)")
+    p.add_argument("--cl_warmup", type=int, default=1, help="BaCon ce_warmup epoch to enable soft_con_loss (official=1)")
+    p.add_argument("--known_sampling_power", type=float, default=0.8, help="BaCon soft_con known sampling power alpha (official=0.8)")
+    p.add_argument("--novel_sampling_power", type=float, default=0.5, help="BaCon soft_con novel sampling power beta (official=0.5)")
+    p.add_argument("--logit_adj_strength", type=float, default=0.5, help="BaCon logit adjustment strength tro (official=0.5)")
+    p.add_argument("--freq_mode", type=str, default="kmeans", choices=["kmeans", "parametric_hungarian"], help="Frequency estimation mode (official BaCon=kmeans, prototail-kit=parametric_hungarian)")
+    p.add_argument("--freq_ema", type=float, default=0.5, help="EMA smoothing for estimated class frequencies (0.0=raw dist_est, 0.5=experiment_bacon.yaml)")
+    p.add_argument("--use_ema_teacher", action="store_true", default=False, help="Enable GlobalEMATeacher on CE branch (m0->1.0 cosine, matching BaCon + EMA Teacher)")
+    p.add_argument("--teacher_m0", type=float, default=0.996, help="Initial cosine EMA momentum for GlobalEMATeacher")
     p.add_argument("--srd_weight", type=float, default=0.0)
     p.add_argument("--sowf_mode", type=str, default="wiener", choices=["raw", "wiener", "dual_pow", "eb_sat"])
     p.add_argument("--sowf_beta", type=float, default=0.20)
@@ -140,6 +193,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--anchor_alpha", type=float, default=0.70)
     p.add_argument("--srd_tau_s", type=float, default=0.15)
     p.add_argument("--srd_tau_t", type=float, default=0.10)
+    p.add_argument("--bia_lambda", type=float, default=0.0, help="BIA (ICLR 2026) nuclear-norm regularizer weight on unlabeled CLS tokens (official default 0.004)")
     p.add_argument("--adaptive_srd", action="store_true", default=False)
     p.add_argument("--auto_match_tau", action="store_true", default=False)
     p.add_argument("--eval_epochs", type=str, default="", help="Comma-separated 1-based milestone epochs")
@@ -203,8 +257,9 @@ def main() -> None:
     print(
         f"[START BACON] {args.run_name} | {args.dataset} imb={args.imb_ratio} (C={C}, K={K}) | "
         f"D_L={label_len} D_U={unlabelled_len} Test={len(test_dataset)} | seed={args.seed} ep={args.epochs} "
+        f"| bacon(p={args.dist_power},memax={args.memax_weight},cl_wu={args.cl_warmup},a_k={args.known_sampling_power},a_u={args.novel_sampling_power},wd={args.weight_decay},freq={args.freq_mode}/ema={args.freq_ema},ema_t={args.use_ema_teacher}) "
         f"| srd={args.srd_weight}({args.sowf_mode},a={args.anchor_alpha},R={args.sowf_refresh},tau={args.srd_tau_s}/{args.srd_tau_t},adapt={args.adaptive_srd}) "
-        f"| milestones={eval_milestones}",
+        f"| bia={args.bia_lambda} | milestones={eval_milestones}",
         flush=True,
     )
 
@@ -215,10 +270,20 @@ def main() -> None:
     cl_head = BaConProjectionHead(
         in_dim=768, out_dim=65536, num_layers=3, hidden_dim=2048, bottleneck_dim=256, use_bn=False, norm_last_layer=True
     ).to(DEVICE)
-    wrapper = nn.ModuleList([ce_bb, ce_head, cl_tail_blocks, cl_tail_norm, cl_head])
 
-    optimizer = SGD(get_params_groups(wrapper), lr=args.lr, momentum=0.9, weight_decay=5e-5)
-    scheduler = lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=args.lr * 1e-3)
+    # Separate CE and CL optimizers & cosine schedulers (exact official BaCon parity)
+    ce_module = nn.ModuleList([ce_bb, ce_head])
+    cl_trainable_params = [p for p in list(cl_tail_blocks.parameters()) + list(cl_head.parameters()) if p.requires_grad]
+    optimizer_ce = SGD(get_params_groups(ce_module), lr=args.lr, momentum=0.9, weight_decay=args.weight_decay)
+    optimizer_cl = SGD(cl_trainable_params, lr=args.lr, momentum=0.9, weight_decay=args.weight_decay)
+    scheduler_ce = lr_scheduler.CosineAnnealingLR(optimizer_ce, T_max=args.epochs, eta_min=args.lr * 1e-3)
+    scheduler_cl = lr_scheduler.CosineAnnealingLR(optimizer_cl, T_max=args.epochs, eta_min=args.lr * 1e-3)
+
+    t_ce_blocks, t_ce_norm, t_ce_head = None, None, None
+    if args.use_ema_teacher:
+        t_ce_blocks, t_ce_norm, t_ce_head = build_ema_ce_teacher(ce_bb, ce_head, args.grad_from_block, C)
+        print(f"[BACON EMA TEACHER] ON (m0={args.teacher_m0} -> 1.0 cosine)", flush=True)
+
     cluster_criterion = DistillLoss(
         warmup_teacher_temp_epochs=min(30, max(5, args.epochs // 3)),
         nepochs=args.epochs, ncrops=2, warmup_teacher_temp=0.07, teacher_temp=0.04,
@@ -226,10 +291,15 @@ def main() -> None:
     sup_con_crit = SupConLoss()
     scaler = torch.amp.GradScaler("cuda", enabled=(DEVICE.type == "cuda"))
 
-    xl0, _, yl0 = extract_bacon_feats_and_logits(ce_bb, ce_head, cl_tail_blocks, cl_tail_norm, lab_eval_loader, args.grad_from_block)
-    xu0, _, _ = extract_bacon_feats_and_logits(ce_bb, ce_head, cl_tail_blocks, cl_tail_norm, du_eval_loader, args.grad_from_block)
-    est_freqs = estimate_bacon_freqs_gpu(xl0, yl0, xu0, C, K, seed=args.seed, device=DEVICE)
-    logit_adj = distribution_logit_adjustment(est_freqs, strength=0.5)
+    def _estimate_freqs(xl, ll, yl, xu, lu, seed_val: int) -> torch.Tensor:
+        if args.freq_mode == "parametric_hungarian":
+            return estimate_bacon_freqs_parametric(ll, yl, lu, C, K, device=DEVICE)
+        return estimate_bacon_freqs_gpu(xl, yl, xu, C, K, seed=seed_val, device=DEVICE)
+
+    xl0, ll0, yl0 = extract_bacon_feats_and_logits(ce_bb, ce_head, cl_tail_blocks, cl_tail_norm, lab_eval_loader, args.grad_from_block)
+    xu0, lu0, _ = extract_bacon_feats_and_logits(ce_bb, ce_head, cl_tail_blocks, cl_tail_norm, du_eval_loader, args.grad_from_block)
+    est_freqs = _estimate_freqs(xl0, ll0, yl0, xu0, lu0, seed_val=args.seed)
+    logit_adj = distribution_logit_adjustment(est_freqs, strength=args.logit_adj_strength)
 
     use_srd = args.srd_weight > 0.0
     eff_srd_weight = float(args.srd_weight)
@@ -250,29 +320,33 @@ def main() -> None:
     seed_everything(args.seed + 1000)
     t0 = time.time()
     sup_w = 0.35
-    cl_warmup = min(30, max(5, args.epochs // 3))
+    cl_warmup = int(args.cl_warmup)
     milestone_rows: List[Dict] = []
 
     for epoch in range(args.epochs):
         t_ep = time.time()
         if epoch > 0 and epoch % 10 == 0:
-            xl_e, _, yl_e = extract_bacon_feats_and_logits(ce_bb, ce_head, cl_tail_blocks, cl_tail_norm, lab_eval_loader, args.grad_from_block)
-            xu_e, _, _ = extract_bacon_feats_and_logits(ce_bb, ce_head, cl_tail_blocks, cl_tail_norm, du_eval_loader, args.grad_from_block)
-            est_freqs = estimate_bacon_freqs_gpu(xl_e, yl_e, xu_e, C, K, seed=args.seed + epoch, device=DEVICE)
-            logit_adj = distribution_logit_adjustment(est_freqs, strength=0.5)
+            xl_e, ll_e, yl_e = extract_bacon_feats_and_logits(ce_bb, ce_head, cl_tail_blocks, cl_tail_norm, lab_eval_loader, args.grad_from_block)
+            xu_e, lu_e, _ = extract_bacon_feats_and_logits(ce_bb, ce_head, cl_tail_blocks, cl_tail_norm, du_eval_loader, args.grad_from_block)
+            raw_freqs = _estimate_freqs(xl_e, ll_e, yl_e, xu_e, lu_e, seed_val=args.seed + epoch)
+            if args.freq_ema > 0.0:
+                est_freqs = float(args.freq_ema) * est_freqs + (1.0 - float(args.freq_ema)) * raw_freqs
+            else:
+                est_freqs = raw_freqs
+            logit_adj = distribution_logit_adjustment(est_freqs, strength=args.logit_adj_strength)
             if use_srd and args.sowf_refresh > 0 and (epoch % args.sowf_refresh == 0):
                 st_e = sowf_buf.refresh(xl_e, yl_e, xu_e, is_epoch0=False)
                 ref_blocks, ref_norm = snapshot_tail(cl_tail_blocks, cl_tail_norm)
                 print(f"[BACON SOWF refresh ep{epoch}] mode={args.sowf_mode} rho_w={st_e.get('rho_w', 0.0):.3f}", flush=True)
 
-        wrapper.train()
+        ce_bb.train(); ce_head.train(); cl_tail_blocks.train(); cl_head.train(); cl_tail_norm.eval()
+        teacher_m = 1.0 - (1.0 - float(args.teacher_m0)) * 0.5 * (1.0 + math.cos(math.pi * epoch / max(args.epochs, 1)))
         m_tot, m_ce, m_cl, m_srd, n_st = 0.0, 0.0, 0.0, 0.0, 0
         for batch in train_loader:
             images, class_labels, _, mask_lab = batch
             mask_lab = mask_lab[:, 0].to(DEVICE, non_blocking=True).bool()
             class_labels = class_labels.to(DEVICE, non_blocking=True)
             images = torch.cat(images, dim=0).to(DEVICE, non_blocking=True)
-            optimizer.zero_grad(set_to_none=True)
 
             with torch.no_grad():
                 with torch.amp.autocast("cuda", dtype=torch.float16, enabled=(DEVICE.type == "cuda")):
@@ -282,9 +356,15 @@ def main() -> None:
                         e0_cls = forward_tail_cls(frozen_x, ep0_blocks, ep0_norm, ce_bb).float()
                     else:
                         r_cls, e0_cls = None, None
+                    if args.use_ema_teacher:
+                        t_cls = forward_tail_cls(frozen_x, t_ce_blocks, t_ce_norm, ce_bb)
+                        teacher_logits = t_ce_head(t_cls).float()
+                    else:
+                        teacher_logits = None
             del images
 
-            # Stage 1: CE branch
+            # Stage 1: CE branch (separate optimizer_ce, exact BaCon parity)
+            optimizer_ce.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", dtype=torch.float16, enabled=(DEVICE.type == "cuda")):
                 ce_tok = ce_bb.norm(forward_blocks_from(frozen_x, ce_bb, args.grad_from_block))
                 ce_cls, _ = split_cls_patches(ce_tok, ce_bb)
@@ -292,9 +372,10 @@ def main() -> None:
             logits_f = class_logits.float()
             sup_logits = torch.cat([f[mask_lab] for f in (logits_f / 0.1).chunk(2)], dim=0)
             cls_loss = F.cross_entropy(sup_logits, class_labels[mask_lab].repeat(2))
-            distill_loss = cluster_criterion(logits_f, logits_f.detach(), epoch)
-            dist_reg = distribution_regularizer(logits_f, est_freqs, temperature=0.1, power=0.65)
-            ce_obj = (1.0 - sup_w) * (distill_loss + 2.0 * dist_reg) + sup_w * cls_loss
+            t_out = teacher_logits if teacher_logits is not None else logits_f.detach()
+            distill_loss = cluster_criterion(logits_f, t_out, epoch)
+            dist_reg = distribution_regularizer(logits_f, est_freqs, temperature=0.1, power=args.dist_power)
+            ce_obj = (1.0 - sup_w) * (distill_loss + float(args.memax_weight) * dist_reg) + sup_w * cls_loss
             if use_srd:
                 srd_ce = spectral_relational_distill_loss(
                     ce_cls.float(), z_ref=r_cls, sowf_buf=sowf_buf, z_ep0=e0_cls,
@@ -306,11 +387,22 @@ def main() -> None:
             else:
                 ce_total = ce_obj
                 srd_ce_val = 0.0
+            if args.bia_lambda > 0.0:
+                u_mask = ~mask_lab
+                if int(u_mask.sum().item()) >= 2:
+                    z1_n, z2_n = F.normalize(ce_cls.float(), dim=-1).chunk(2, dim=0)
+                    bia_ce = -0.5 * (
+                        torch.linalg.svdvals(z1_n[u_mask]).sum()
+                        + torch.linalg.svdvals(z2_n[u_mask]).sum()
+                    )
+                    ce_total = ce_total + 0.5 * float(args.bia_lambda) * bia_ce
             ce_val = float(ce_obj.item())
             logits_det = logits_f.detach()
             scaler.scale(ce_total).backward()
+            scaler.step(optimizer_ce)
 
-            # Stage 2: CL branch
+            # Stage 2: CL branch (separate optimizer_cl, exact BaCon parity)
+            optimizer_cl.zero_grad(set_to_none=True)
             with torch.amp.autocast("cuda", dtype=torch.float16, enabled=(DEVICE.type == "cuda")):
                 cl_cls = forward_tail_cls_grad(frozen_x, cl_tail_blocks, cl_tail_norm, ce_bb)
                 cl_proj = cl_head(cl_cls)
@@ -324,7 +416,9 @@ def main() -> None:
                     logits=logits_det, contrastive_features=cl_proj_f,
                     labeled_targets=class_labels, labeled_mask=mask_lab,
                     estimated_frequencies=est_freqs, logit_adjustment=logit_adj,
-                    num_views=2, temperature=0.1, known_sampling_power=0.5, novel_sampling_power=0.5,
+                    num_views=2, temperature=0.1,
+                    known_sampling_power=args.known_sampling_power,
+                    novel_sampling_power=args.novel_sampling_power,
                 )
                 cl_obj = (1.0 - sup_w) * unsup_con + 0.5 * sup_w * sup_con + 0.5 * sup_w * soft_con
             else:
@@ -340,17 +434,29 @@ def main() -> None:
             else:
                 cl_total = cl_obj
                 srd_cl_val = 0.0
+            if args.bia_lambda > 0.0:
+                u_mask = ~mask_lab
+                if int(u_mask.sum().item()) >= 2:
+                    z1_n, z2_n = F.normalize(cl_cls.float(), dim=-1).chunk(2, dim=0)
+                    bia_cl = -0.5 * (
+                        torch.linalg.svdvals(z1_n[u_mask]).sum()
+                        + torch.linalg.svdvals(z2_n[u_mask]).sum()
+                    )
+                    cl_total = cl_total + 0.5 * float(args.bia_lambda) * bia_cl
             cl_val = float(cl_obj.item())
             scaler.scale(cl_total).backward()
-
-            scaler.step(optimizer)
+            scaler.step(optimizer_cl)
             scaler.update()
+
+            if args.use_ema_teacher:
+                ema_update_ce_teacher(t_ce_blocks, t_ce_head, ce_bb, ce_head, args.grad_from_block, teacher_m)
 
             srd_val = 0.5 * (srd_ce_val + srd_cl_val)
             m_tot += ce_val + cl_val + (eff_srd_weight * srd_val if use_srd else 0.0)
             m_ce += ce_val; m_cl += cl_val; m_srd += srd_val; n_st += 1
 
-        scheduler.step()
+        scheduler_ce.step()
+        scheduler_cl.step()
         ep1 = epoch + 1
         if ep1 in (1, 5) or ep1 % 10 == 0 or ep1 in eval_milestones:
             vram = torch.cuda.max_memory_allocated() / (1024 ** 2) if DEVICE.type == "cuda" else 0.0
@@ -394,6 +500,14 @@ def main() -> None:
                     "seed": args.seed, "epochs": args.epochs, "sowf_mode": args.sowf_mode,
                     "srd_weight": args.srd_weight, "eff_srd_weight": eff_srd_weight,
                     "anchor_alpha": args.anchor_alpha, "srd_tau_s": args.srd_tau_s, "eff_tau_t": eff_tau_t,
+                    "bia_lambda": args.bia_lambda,
+                    "bacon_cfg": {
+                        "dist_power": args.dist_power, "memax_weight": args.memax_weight,
+                        "cl_warmup": args.cl_warmup, "known_sampling_power": args.known_sampling_power,
+                        "novel_sampling_power": args.novel_sampling_power, "logit_adj_strength": args.logit_adj_strength,
+                        "weight_decay": args.weight_decay, "freq_mode": args.freq_mode, "freq_ema": args.freq_ema,
+                        "use_ema_teacher": args.use_ema_teacher, "teacher_m0": args.teacher_m0,
+                    },
                     "train_sec": round(time.time() - t0, 1),
                     "final_metrics": ev, "milestones": milestone_rows,
                 }

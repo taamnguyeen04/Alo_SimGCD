@@ -245,6 +245,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--anchor_alpha", type=float, default=0.35)
     p.add_argument("--srd_tau_s", type=float, default=0.15)
     p.add_argument("--srd_tau_t", type=float, default=0.10)
+    p.add_argument("--bia_lambda", type=float, default=0.0, help="BIA (ICLR 2026) nuclear-norm regularizer weight on unlabeled CLS tokens (official default 0.004)")
     p.add_argument("--adaptive_srd", action="store_true", default=False)
     p.add_argument("--auto_match_tau", action="store_true", default=False, help="Auto scale-match tau_t for mode=raw from ep0 (D_L, D_U)")
     p.add_argument("--val_frac", type=float, default=0.0, help="Stratified holdout fraction of D_L excluded from SGD for unbiased Sigma_W (e.g. 0.20)")
@@ -430,6 +431,15 @@ def main() -> None:
                 loss = loss + eff_srd_weight * srd_loss
             else:
                 srd_loss = loss.new_tensor(0.0)
+            if args.bia_lambda > 0.0:
+                u_mask = ~mask_lab
+                if int(u_mask.sum().item()) >= 2:
+                    z1_n, z2_n = F.normalize(s_cls.float(), dim=-1).chunk(2, dim=0)
+                    bia_loss = -0.5 * (
+                        torch.linalg.svdvals(z1_n[u_mask]).sum()
+                        + torch.linalg.svdvals(z2_n[u_mask]).sum()
+                    )
+                    loss = loss + float(args.bia_lambda) * bia_loss
 
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
