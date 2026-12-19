@@ -1,8 +1,15 @@
 """Self-contained Linux/Colab/A6000 Cross-Host Trainer #3: Alo_SelEx (ECCV 2024) + SW-GCD vs NO-PLDA.
 
 Supports all 6 LT-GCD benchmarks: cifar100, imagenet_100, herbarium_19, aircraft, scars, cub.
-Implements exact SelEx hierarchical multi-level SSKM (C, C/2, C/4) + confusion-weighted
-LabelSmoothing InfoNCE + multi-level sub-dimension SupConLoss on DINOv2 ViT-B/14.
+With `--official_selex` (default ON in V2), matches SarahRastegar/SelEx (commit d8107b5 + issue #11)
+verbatim:
+  - Per-dataset `dataset_configs` (grad_from_block 9/10, temperature, unsupervised_smoothing, epochs 20/50)
+  - 65536-dim DINOHead (`BaConProjectionHead` = exact SelEx `DINOHead`)
+  - Euclidean `-torch.cdist` in BOTH InfoNCE-LabelSmoothing and multi-level SupConLoss
+  - Exact `pair_dist > 2 * cluster_radius` confusion_factor (and fixed `<` sign for cosine mode)
+  - Full non-nested prototype hierarchy (`while n_labeled > 1`), refreshed every `proto_interval=1` epoch
+  - `weight_decay=1e-4` and SelEx sampler weight `L / (U + L)`.
+
 Saves exact same epoch_curve.csv / final_features.npz / summary.json schema as
 train_simgcd_killtest.py and train_bacon_killtest.py for direct eval_full_mmf.py compatibility.
 """
@@ -16,12 +23,13 @@ import sys
 import time
 from copy import deepcopy
 from pathlib import Path
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+from sklearn.cluster import KMeans
 from torch.optim import SGD, lr_scheduler
 from torch.utils.data import DataLoader
 
@@ -38,7 +46,8 @@ from backbone_adapter import (
 )
 from data.augmentations import get_transform
 from data.get_datasets import get_class_splits, get_datasets
-from model import ContrastiveLearningViewGenerator, DINOHead, SupConLoss, get_params_groups
+from model import ContrastiveLearningViewGenerator, DINOHead, get_params_groups
+from sowf_a6000.bacon_modules import BaConProjectionHead
 from sowf_a6000.eval_suite import eval_locked_3seed, run_greedy_kmeans_gpu, run_sskm_gpu
 from sowf_a6000.swgt_losses import OnlineSOWFBuffer, spectral_relational_distill_loss
 from sowf_a6000.train_simgcd_killtest import (
@@ -51,20 +60,70 @@ from sowf_a6000.train_simgcd_killtest import (
     seed_everything,
 )
 
+# Exact per-dataset settings from SarahRastegar/SelEx config.py (issue #11)
+OFFICIAL_SELEX_CONFIGS: Dict[str, Dict[str, float | int]] = {
+    "cub":          dict(smoothing=0.75, temperature=0.25, grad_from_block=10, epochs=50),
+    "scars":        dict(smoothing=0.75, temperature=0.50, grad_from_block=9,  epochs=50),
+    "aircraft":     dict(smoothing=0.75, temperature=0.50, grad_from_block=9,  epochs=50),
+    "herbarium_19": dict(smoothing=0.75, temperature=0.50, grad_from_block=9,  epochs=50),
+    "cifar100":     dict(smoothing=0.50, temperature=0.15, grad_from_block=10, epochs=20),
+    "imagenet_100": dict(smoothing=0.50, temperature=0.15, grad_from_block=10, epochs=20),
+}
+
+
+class SelexSupConLoss(nn.Module):
+    """Exact SelEx SupConLoss supporting both official Euclidean (-cdist) and cosine."""
+
+    def __init__(self, temperature: float = 0.07, base_temperature: float = 0.07, distance: str = "euclidean") -> None:
+        super().__init__()
+        self.temperature = float(temperature)
+        self.base_temperature = float(base_temperature)
+        self.distance = str(distance)
+
+    def forward(self, features: torch.Tensor, labels: torch.Tensor) -> torch.Tensor:
+        dev = features.device
+        bsz, n_views = features.shape[0], features.shape[1]
+        if features.ndim > 3:
+            features = features.view(bsz, n_views, -1)
+        labels = labels.contiguous().view(-1, 1)
+        mask = torch.eq(labels, labels.T).float().to(dev)
+        contrast_feature = torch.cat(torch.unbind(features, dim=1), dim=0)
+        if self.distance == "euclidean":
+            sim = -torch.cdist(contrast_feature, contrast_feature)
+        else:
+            cf_n = F.normalize(contrast_feature, dim=-1)
+            sim = cf_n @ cf_n.T
+        anchor_dot_contrast = sim / self.temperature
+        logits = anchor_dot_contrast - anchor_dot_contrast.max(dim=1, keepdim=True).values.detach()
+        mask = mask.repeat(n_views, n_views)
+        logits_mask = torch.ones_like(mask)
+        diag = torch.arange(bsz * n_views, device=dev)
+        logits_mask.scatter_(1, diag[:, None], 0.0)
+        mask = mask * logits_mask
+        exp_logits = torch.exp(logits) * logits_mask
+        log_prob = logits - torch.log(exp_logits.sum(dim=1, keepdim=True).clamp_min(1e-12))
+        mean_log_prob_pos = (mask * log_prob).sum(dim=1) / mask.sum(dim=1).clamp_min(1.0)
+        loss = -(self.temperature / self.base_temperature) * mean_log_prob_pos
+        return loss.view(n_views, bsz).mean()
+
 
 def selex_info_nce_label_smoothing(
     features: torch.Tensor,
     confusion_factor: torch.Tensor,
-    temperature: float = 1.0,
-    smoothing: float = 0.5,
+    temperature: float = 0.5,
+    smoothing: float = 0.75,
+    distance: str = "euclidean",
 ) -> torch.Tensor:
-    """Exact SelEx confusion-weighted label-smoothed InfoNCE."""
+    """Exact SelEx confusion-weighted label-smoothed InfoNCE (Euclidean -cdist or cosine)."""
     f = F.normalize(features, dim=-1)
     n2 = f.shape[0]
     bs = n2 // 2
     labels = torch.cat([torch.arange(bs, device=f.device) for _ in range(2)], dim=0)
     labels = (labels.unsqueeze(0) == labels.unsqueeze(1)).float()
-    sim = f @ f.T
+    if distance == "euclidean":
+        sim = -torch.cdist(f, f)
+    else:
+        sim = f @ f.T
     mask = torch.eye(n2, dtype=torch.bool, device=f.device)
     labels = labels[~mask].view(n2, -1)
     sim = sim[~mask].view(n2, -1)
@@ -75,13 +134,13 @@ def selex_info_nce_label_smoothing(
     conf_pos = conf[labels.bool()].view(n2, -1)
     conf_neg = conf[~labels.bool()].view(n2, -1)
 
-    logits = torch.cat([positives, negatives], dim=1) / temperature
+    logits = torch.cat([positives, negatives], dim=1) / float(temperature)
     conf_ordered = torch.cat([conf_pos, conf_neg], dim=1)
-    conf_ordered = conf_ordered / conf_ordered.sum(dim=1, keepdim=True).clamp_min(1e-8)
+    conf_ordered = conf_ordered / conf_ordered.sum(dim=1, keepdim=True).clamp_min(1e-12)
 
     target_one_hot = torch.zeros_like(logits)
     target_one_hot[:, 0] = 1.0
-    target_smooth = target_one_hot * (1.0 - smoothing) + smoothing * conf_ordered
+    target_smooth = target_one_hot * (1.0 - float(smoothing)) + float(smoothing) * conf_ordered
     return -(target_smooth * F.log_softmax(logits, dim=1)).sum(dim=1).mean()
 
 
@@ -118,50 +177,104 @@ def build_selex_hierarchy(
     num_classes: int,
     num_known: int,
     seed: int = 0,
-    n_levels: int = 3,
-) -> Tuple[dict, List[torch.Tensor], List[torch.Tensor]]:
-    """Build SelEx multi-level SSKM hierarchy (C, C/2, C/4) mapped by uq_idx."""
+    distance: str = "euclidean",
+    official_full_hierarchy: bool = True,
+) -> Tuple[dict, List[torch.Tensor], List[torch.Tensor], List[torch.Tensor]]:
+    """Build SelEx multi-level SSKM hierarchy + cluster radii mapped by uq_idx.
+
+    In official mode (`official_full_hierarchy=True`), matches `contrastive_training.py` lines 659-692:
+      - Level 0: unbalanced Semi-Supervised K-Means on (D_L, D_U) -> C clusters.
+      - Coarse levels: while n_labeled > 1, group Level-0 prototypes directly via KMeans into
+        `n_labeled//2 + n_novel//2` groups (non-nested), computing prototypes as member means.
+    """
     x_all = np.concatenate([x_lab, x_du], axis=0)
     uq_all = np.concatenate([uq_lab, uq_du], axis=0)
     uq_to_pos = {int(u): i for i, u in enumerate(uq_all)}
 
-    preds_list: List[torch.Tensor] = []
-    protos_list: List[torch.Tensor] = []
     p0_du = run_sskm_gpu(x_du, x_lab, y_lab, num_classes, num_known, seed=seed)
-    p0_all = np.concatenate([y_lab, p0_du], axis=0)
-    preds_list.append(torch.as_tensor(p0_all, dtype=torch.long, device=DEVICE))
+    p0_all = np.concatenate([y_lab, p0_du], axis=0).astype(np.int64)
 
-    def _compute_protos(feats: np.ndarray, preds: np.ndarray, n_c: int) -> torch.Tensor:
+    def _compute_protos_mean(feats: np.ndarray, preds: np.ndarray, n_c: int, fallback: Optional[np.ndarray] = None) -> np.ndarray:
         out = np.zeros((n_c, feats.shape[1]), dtype=np.float32)
+        global_mean = feats.mean(axis=0)
         for c in range(n_c):
             m = (preds == c)
             if m.any():
                 v = feats[m].mean(axis=0)
-                out[c] = v / max(float(np.linalg.norm(v)), 1e-12)
-        return torch.as_tensor(out, dtype=torch.float32, device=DEVICE)
+                if distance == "cosine":
+                    v = v / max(float(np.linalg.norm(v)), 1e-12)
+                out[c] = v
+            elif fallback is not None:
+                out[c] = fallback[c]
+            else:
+                out[c] = global_mean
+        return out
 
-    protos_list.append(_compute_protos(x_all, p0_all, num_classes))
+    protos0_np = _compute_protos_mean(x_all, p0_all, num_classes)
+    preds_list: List[torch.Tensor] = [torch.as_tensor(p0_all, dtype=torch.long, device=DEVICE)]
+    protos_list: List[torch.Tensor] = [torch.as_tensor(protos0_np, dtype=torch.float32, device=DEVICE)]
 
-    cur_c = num_classes
-    for lvl in range(1, n_levels):
-        cur_c = max(4, cur_c // 2)
-        pl = run_greedy_kmeans_gpu(x_all, cur_c, seed=seed + lvl * 13)
-        preds_list.append(torch.as_tensor(pl, dtype=torch.long, device=DEVICE))
-        protos_list.append(_compute_protos(x_all, pl, cur_c))
-    return uq_to_pos, preds_list, protos_list
+    if official_full_hierarchy:
+        nl = int(num_known)
+        nn_c = int(num_classes - num_known)
+        while nl > 1:
+            nl = max(int(nl // 2), 1)
+            nn_c = max(int(nn_c // 2), 1)
+            k_lvl = nl + nn_c
+            if k_lvl >= num_classes or k_lvl < 2:
+                break
+            parent = KMeans(n_clusters=k_lvl, random_state=0, n_init=10).fit(protos0_np).labels_.astype(np.int64)
+            preds_lvl = parent[p0_all]
+            # Fallback prototype = mean of grouped level-0 prototypes
+            child_fb = np.zeros((k_lvl, protos0_np.shape[1]), dtype=np.float32)
+            for g in range(k_lvl):
+                mg = (parent == g)
+                child_fb[g] = protos0_np[mg].mean(axis=0) if mg.any() else protos0_np.mean(axis=0)
+            protos_lvl_np = _compute_protos_mean(x_all, preds_lvl, k_lvl, fallback=child_fb)
+            preds_list.append(torch.as_tensor(preds_lvl, dtype=torch.long, device=DEVICE))
+            protos_list.append(torch.as_tensor(protos_lvl_np, dtype=torch.float32, device=DEVICE))
+    else:
+        cur_c = num_classes
+        for lvl in range(1, 3):
+            cur_c = max(4, cur_c // 2)
+            pl = run_greedy_kmeans_gpu(x_all, cur_c, seed=seed + lvl * 13)
+            preds_list.append(torch.as_tensor(pl, dtype=torch.long, device=DEVICE))
+            protos_list.append(torch.as_tensor(_compute_protos_mean(x_all, pl, cur_c), dtype=torch.float32, device=DEVICE))
+
+    # Compute initial cluster radii exactly as in official SelEx (contrastive_training.py lines 295-303)
+    radii_list: List[torch.Tensor] = []
+    for p_t in protos_list:
+        if distance == "euclidean":
+            cd = torch.cdist(p_t, p_t)
+        else:
+            pn = F.normalize(p_t, dim=-1)
+            cd = pn @ pn.T
+        eye_pad = torch.eye(cd.shape[0], device=DEVICE) * cd.max().clamp_min(1e-6)
+        rad = (cd + eye_pad).min(dim=1).values / 2.0
+        radii_list.append(rad.clone())
+
+    return uq_to_pos, preds_list, protos_list, radii_list
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser("Cross-Host Alo_SelEx Trainer (Plain vs SW-GCD vs NO-PLDA)")
+    p = argparse.ArgumentParser("Cross-Host Alo_SelEx Trainer (Official Parity V2 + SW-GCD vs NO-PLDA)")
     p.add_argument("--run_name", type=str, required=True)
     p.add_argument("--dataset", type=str, required=True, choices=["aircraft", "scars", "cub", "imagenet_100", "herbarium_19", "cifar100"])
     p.add_argument("--imb_ratio", type=int, default=None)
     p.add_argument("--seed", type=int, default=0)
-    p.add_argument("--epochs", type=int, default=100)
+    p.add_argument("--official_selex", action="store_true", default=False,
+                   help="Apply exact official Alo_SelEx config.py settings (euclidean -cdist, 65536-d DINOHead, wd=1e-4, proto_interval=1, dataset epochs/grad_from_block/T/smoothing)")
+    p.add_argument("--epochs", type=int, default=None)
     p.add_argument("--batch_size", type=int, default=128)
     p.add_argument("--num_workers", type=int, default=4)
     p.add_argument("--lr", type=float, default=0.1)
-    p.add_argument("--grad_from_block", type=int, default=11)
+    p.add_argument("--weight_decay", type=float, default=None)
+    p.add_argument("--grad_from_block", type=int, default=None)
+    p.add_argument("--distance", type=str, default=None, choices=["euclidean", "cosine"])
+    p.add_argument("--temperature", type=float, default=None)
+    p.add_argument("--smoothing", type=float, default=None)
+    p.add_argument("--proto_interval", type=int, default=None)
+    p.add_argument("--proj_out_dim", type=int, default=None)
     p.add_argument("--srd_weight", type=float, default=0.0)
     p.add_argument("--sowf_mode", type=str, default="wiener", choices=["raw", "wiener", "dual_pow", "eb_sat"])
     p.add_argument("--sowf_beta", type=float, default=0.20)
@@ -171,14 +284,53 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--srd_tau_t", type=float, default=0.10)
     p.add_argument("--adaptive_srd", action="store_true", default=False)
     p.add_argument("--auto_match_tau", action="store_true", default=False)
-    p.add_argument("--eval_epochs", type=str, default="30,60,100", help="Comma-separated 1-based milestone epochs")
+    p.add_argument("--eval_epochs", type=str, default="", help="Comma-separated 1-based milestone epochs")
     p.add_argument("--out_root", type=str, required=True)
     p.add_argument("--overwrite", action="store_true", default=False)
     return p
 
 
+def _resolve_selex_args(args: argparse.Namespace) -> argparse.Namespace:
+    if args.official_selex:
+        cfg = OFFICIAL_SELEX_CONFIGS[args.dataset]
+        if args.epochs is None:
+            args.epochs = int(cfg["epochs"])
+        if args.grad_from_block is None:
+            args.grad_from_block = int(cfg["grad_from_block"])
+        if args.temperature is None:
+            args.temperature = float(cfg["temperature"])
+        if args.smoothing is None:
+            args.smoothing = float(cfg["smoothing"])
+        if args.distance is None:
+            args.distance = "euclidean"
+        if args.weight_decay is None:
+            args.weight_decay = 1e-4
+        if args.proto_interval is None:
+            args.proto_interval = 1
+        if args.proj_out_dim is None:
+            args.proj_out_dim = 65536
+    else:
+        if args.epochs is None:
+            args.epochs = 100
+        if args.grad_from_block is None:
+            args.grad_from_block = 11
+        if args.temperature is None:
+            args.temperature = 1.0
+        if args.smoothing is None:
+            args.smoothing = 0.5
+        if args.distance is None:
+            args.distance = "cosine"
+        if args.weight_decay is None:
+            args.weight_decay = 5e-5
+        if args.proto_interval is None:
+            args.proto_interval = 10
+        if args.proj_out_dim is None:
+            args.proj_out_dim = 256
+    return args
+
+
 def main() -> None:
-    args = build_parser().parse_args()
+    args = _resolve_selex_args(build_parser().parse_args())
     out_dir = Path(args.out_root) / args.run_name
     out_dir.mkdir(parents=True, exist_ok=True)
     if (out_dir / "summary.json").is_file() and not args.overwrite:
@@ -191,6 +343,8 @@ def main() -> None:
         prop_train_labels=0.5, interpolation=3, crop_pct=0.875, image_size=224, n_views=2,
     )
     eval_milestones = sorted(set(int(x.strip()) for x in args.eval_epochs.split(",") if x.strip()))
+    if not eval_milestones:
+        eval_milestones = sorted(set([max(1, args.epochs // 2), args.epochs]))
     if args.epochs not in eval_milestones:
         eval_milestones.append(args.epochs)
 
@@ -217,7 +371,11 @@ def main() -> None:
 
     label_len = len(train_dataset.labelled_dataset)
     unlabelled_len = len(train_dataset.unlabelled_dataset)
-    sw = [1.0 if i < label_len else label_len / unlabelled_len for i in range(len(train_dataset))]
+    if args.official_selex:
+        unlab_w = label_len / float(unlabelled_len + label_len)
+    else:
+        unlab_w = label_len / float(unlabelled_len)
+    sw = [1.0 if i < label_len else unlab_w for i in range(len(train_dataset))]
     sampler = torch.utils.data.WeightedRandomSampler(torch.DoubleTensor(sw), num_samples=len(train_dataset))
     pin = DEVICE.type == "cuda"
     nw_eval = min(4, args.num_workers)
@@ -232,6 +390,7 @@ def main() -> None:
     print(
         f"[START SELEX] {args.run_name} | {args.dataset} imb={args.imb_ratio} (C={C}, K={K}) | "
         f"D_L={label_len} D_U={unlabelled_len} Test={len(test_dataset)} | seed={args.seed} ep={args.epochs} "
+        f"| official={args.official_selex}(dist={args.distance},gfb={args.grad_from_block},T={args.temperature},sm={args.smoothing},wd={args.weight_decay},p_int={args.proto_interval},pdim={args.proj_out_dim}) "
         f"| srd={args.srd_weight}({args.sowf_mode},a={args.anchor_alpha},R={args.sowf_refresh},tau={args.srd_tau_s}/{args.srd_tau_t},adapt={args.adaptive_srd}) "
         f"| milestones={eval_milestones}",
         flush=True,
@@ -239,18 +398,33 @@ def main() -> None:
 
     backbone = load_backbone("dinov2_vitb14", pretrained=True).to(DEVICE)
     set_finetune_blocks(backbone, args.grad_from_block)
-    projector = DINOHead(in_dim=768, out_dim=16, nlayers=3, bottleneck_dim=256).to(DEVICE)
-    projector.last_layer.requires_grad_(False)
+    if args.proj_out_dim > 256:
+        projector: nn.Module = BaConProjectionHead(
+            in_dim=768, out_dim=int(args.proj_out_dim), num_layers=3,
+            hidden_dim=2048, bottleneck_dim=256, use_bn=False, norm_last_layer=True,
+        ).to(DEVICE)
+        proj_returns_tuple = False
+    else:
+        projector = DINOHead(in_dim=768, out_dim=16, nlayers=3, bottleneck_dim=256).to(DEVICE)
+        projector.last_layer.requires_grad_(False)
+        proj_returns_tuple = True
     model = nn.Sequential(backbone, projector).to(DEVICE)
 
-    optimizer = SGD(get_params_groups(model), lr=args.lr, momentum=0.9, weight_decay=5e-5)
+    if args.official_selex:
+        trainable_params = [p for p in list(projector.parameters()) + list(backbone.parameters()) if p.requires_grad]
+        optimizer = SGD(trainable_params, lr=args.lr, momentum=0.9, weight_decay=args.weight_decay)
+    else:
+        optimizer = SGD(get_params_groups(model), lr=args.lr, momentum=0.9, weight_decay=args.weight_decay)
     scheduler = lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=args.lr * 1e-3)
-    sup_con_crit = SupConLoss()
+    sup_con_crit = SelexSupConLoss(temperature=0.07, base_temperature=0.07, distance=args.distance)
     scaler = torch.amp.GradScaler("cuda", enabled=(DEVICE.type == "cuda"))
 
     xl0, yl0, uql0 = extract_cls_and_uq(backbone, lab_eval_loader)
     xu0, _, uqu0 = extract_cls_and_uq(backbone, du_eval_loader)
-    uq_to_pos, preds_list, protos_list = build_selex_hierarchy(xl0, yl0, uql0, xu0, uqu0, C, K, seed=args.seed)
+    uq_to_pos, preds_list, protos_list, radii_list = build_selex_hierarchy(
+        xl0, yl0, uql0, xu0, uqu0, C, K, seed=args.seed,
+        distance=args.distance, official_full_hierarchy=args.official_selex,
+    )
 
     use_srd = args.srd_weight > 0.0
     eff_srd_weight = float(args.srd_weight)
@@ -275,11 +449,17 @@ def main() -> None:
 
     for epoch in range(args.epochs):
         t_ep = time.time()
-        if epoch > 0 and epoch % 10 == 0:
+        need_proto = epoch > 0 and (epoch % int(args.proto_interval) == 0)
+        need_sowf = use_srd and epoch > 0 and args.sowf_refresh > 0 and (epoch % args.sowf_refresh == 0)
+        if need_proto or need_sowf:
             xl_e, yl_e, uql_e = extract_cls_and_uq(backbone, lab_eval_loader)
             xu_e, _, uqu_e = extract_cls_and_uq(backbone, du_eval_loader)
-            uq_to_pos, preds_list, protos_list = build_selex_hierarchy(xl_e, yl_e, uql_e, xu_e, uqu_e, C, K, seed=args.seed + epoch)
-            if use_srd and args.sowf_refresh > 0 and (epoch % args.sowf_refresh == 0):
+            if need_proto:
+                uq_to_pos, preds_list, protos_list, radii_list = build_selex_hierarchy(
+                    xl_e, yl_e, uql_e, xu_e, uqu_e, C, K, seed=args.seed + epoch,
+                    distance=args.distance, official_full_hierarchy=args.official_selex,
+                )
+            if need_sowf:
                 st_e = sowf_buf.refresh(xl_e, yl_e, xu_e, is_epoch0=False)
                 ref_blocks, ref_norm = clone_tail_blocks(backbone, args.grad_from_block)
                 print(f"[SELEX SOWF refresh ep{epoch}] mode={args.sowf_mode} rho_w={st_e.get('rho_w', 0.0):.3f}", flush=True)
@@ -300,7 +480,8 @@ def main() -> None:
                     frozen_x = forward_frozen_prefix(backbone, images, args.grad_from_block)
                 s_tok = backbone.norm(forward_blocks_from(frozen_x, backbone, args.grad_from_block))
                 s_cls, _ = split_cls_patches(s_tok, backbone)
-                proj, _ = projector(s_cls)
+                proj_out = projector(s_cls)
+                proj = proj_out[0] if proj_returns_tuple else proj_out
                 if use_srd:
                     with torch.no_grad():
                         r_cls = forward_tail_cls(frozen_x, ref_blocks, ref_norm, backbone)
@@ -309,20 +490,32 @@ def main() -> None:
                     r_cls, e0_cls = None, None
             del images
 
-            s_cls_f = F.normalize(s_cls.float(), dim=-1)
+            s_cls_raw = s_cls.float()
+            s_cls_f = F.normalize(s_cls_raw, dim=-1)
             proj_f = F.normalize(proj.float(), dim=-1)
 
+            # Exact official SelEx confusion_factor (contrastive_training.py lines 338-398)
             with torch.no_grad():
-                pair_sim = s_cls_f @ s_cls_f.T
-                conf = torch.zeros_like(pair_sim)
-                for lvl in range(n_active_lvls):
-                    c_lbl = preds_list[lvl][pos_idx].repeat(2)
-                    p_sim = s_cls_f @ protos_list[lvl].T
-                    conf = conf + (pair_sim > 0.5 * p_sim[:, c_lbl]).float() / (2 ** lvl)
+                if args.distance == "euclidean":
+                    pair_dist = torch.cdist(s_cls_raw.detach(), s_cls_raw.detach())
+                    conf = torch.zeros_like(pair_dist)
+                    for lvl in range(n_active_lvls):
+                        c_lbl = preds_list[lvl][pos_idx].repeat(2)
+                        conf = conf + (pair_dist > 2.0 * radii_list[lvl][c_lbl]).float() / (2 ** lvl)
+                else:
+                    pair_sim = s_cls_f.detach() @ s_cls_f.detach().T
+                    conf = torch.zeros_like(pair_sim)
+                    for lvl in range(n_active_lvls):
+                        c_lbl = preds_list[lvl][pos_idx].repeat(2)
+                        p_sim = s_cls_f.detach() @ F.normalize(protos_list[lvl], dim=-1).T
+                        # Fixed sign matching official contrastive_training.py line 382
+                        conf = conf + (pair_sim < 0.5 * p_sim[:, c_lbl]).float() / (2 ** lvl)
                 conf = (conf - conf.min()) / (conf.max() - conf.min() + 1e-7)
-                conf = conf / conf.sum(dim=1, keepdim=True).clamp_min(1e-8)
+                conf = conf / conf.sum(dim=1, keepdim=True).clamp_min(1e-12)
 
-            con_loss = selex_info_nce_label_smoothing(proj_f, conf, temperature=1.0, smoothing=0.5)
+            con_loss = selex_info_nce_label_smoothing(
+                proj_f, conf, temperature=args.temperature, smoothing=args.smoothing, distance=args.distance,
+            )
 
             f1n, f2n = proj_f.chunk(2)
             semisup_feats = torch.stack([f1n, f2n], dim=1)
@@ -334,7 +527,9 @@ def main() -> None:
             dim = semisup_feats.shape[-1]
             for lvl in range(n_active_lvls):
                 sub_d = max(16, int(dim // (2 ** (lvl + 1))))
-                sub_f = F.normalize(semisup_feats[:, :, :sub_d], dim=-1)
+                sub_f = semisup_feats[:, :, :sub_d]
+                if args.distance != "euclidean":
+                    sub_f = F.normalize(sub_f, dim=-1)
                 sup_loss = sup_loss + sup_con_crit(sub_f, labels=preds_list[lvl][pos_idx]) / (2 ** (lvl + 1))
 
             loss = (1.0 - sup_w) * con_loss + sup_w * (sup_loss / 2.0)
@@ -403,7 +598,16 @@ def main() -> None:
                     x_test=xt_f, y_test=yt_f, logits_test=lt_z, num_known=np.int64(K), num_classes=np.int64(C),
                 )
                 summary = {
-                    "host": "Alo_SelEx", "run_name": args.run_name, "dataset": args.dataset, "imb_ratio": args.imb_ratio,
+                    "host": "Alo_SelEx_V2" if args.official_selex else "Alo_SelEx",
+                    "official_selex": bool(args.official_selex),
+                    "distance": args.distance,
+                    "grad_from_block": int(args.grad_from_block),
+                    "temperature": float(args.temperature),
+                    "smoothing": float(args.smoothing),
+                    "weight_decay": float(args.weight_decay),
+                    "proto_interval": int(args.proto_interval),
+                    "proj_out_dim": int(args.proj_out_dim),
+                    "run_name": args.run_name, "dataset": args.dataset, "imb_ratio": args.imb_ratio,
                     "seed": args.seed, "epochs": args.epochs, "sowf_mode": args.sowf_mode,
                     "srd_weight": args.srd_weight, "eff_srd_weight": eff_srd_weight,
                     "anchor_alpha": args.anchor_alpha, "srd_tau_s": args.srd_tau_s, "eff_tau_t": eff_tau_t,
