@@ -51,7 +51,12 @@ from data.get_datasets import get_class_splits, get_datasets
 from model import ContrastiveLearningViewGenerator, DINOHead, DistillLoss, SupConLoss, get_params_groups, info_nce_logits
 from sowf_a6000.eval_suite import eval_locked_3seed
 from sowf_a6000.spectral_filter import SpectralOpenWorldFilter
-from sowf_a6000.swgt_losses import OnlineSOWFBuffer, spectral_relational_distill_loss
+from sowf_a6000.swgt_losses import (
+    OnlineSOWFBuffer,
+    closer_urd_loss,
+    spectral_relational_distill_loss,
+    train_closed_set_teacher,
+)
 
 
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -248,10 +253,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--srd_tau_s", type=float, default=0.15)
     p.add_argument("--srd_tau_t", type=float, default=0.10)
     p.add_argument("--bia_lambda", type=float, default=0.0, help="BIA (ICLR 2026) nuclear-norm regularizer weight on unlabeled CLS tokens (official default 0.004)")
+    p.add_argument("--closer_teacher", action="store_true", default=False, help="CloSeR (ECCV 2026) Stage-1 Closed-Set Teacher on D_L + Stage-2 URD")
+    p.add_argument("--closer_epochs", type=int, default=20, help="CloSeR Stage-1 closed-set teacher training epochs on D_L")
+    p.add_argument("--closer_lr", type=float, default=0.05, help="CloSeR Stage-1 closed-set teacher LR")
     p.add_argument("--adaptive_srd", action="store_true", default=False)
     p.add_argument("--auto_match_tau", action="store_true", default=False, help="Auto scale-match tau_t for mode=raw from ep0 (D_L, D_U)")
     p.add_argument("--val_frac", type=float, default=0.0, help="Stratified holdout fraction of D_L excluded from SGD for unbiased Sigma_W (e.g. 0.20)")
     p.add_argument("--eval_epochs", type=str, default="", help="Comma-separated 1-based epochs to log milestones (e.g. '15,30,60,100,200')")
+    p.add_argument("--dump_milestone_npz", action="store_true", default=False, help="Save compact float16 epXXX_features.npz at every eval milestone (for trajectory audit)")
     p.add_argument("--out_root", type=str, required=True)
     p.add_argument("--overwrite", action="store_true", default=False, help="Re-run even if summary.json already exists")
     return p
@@ -370,13 +379,22 @@ def main() -> None:
     sup_con_crit = SupConLoss()
     scaler = torch.amp.GradScaler("cuda", enabled=(DEVICE.type == "cuda"))
 
-    use_srd = args.srd_weight > 0.0
+    use_srd = (args.srd_weight > 0.0) and (not args.closer_teacher)
+    use_closer = bool(args.closer_teacher) and (args.srd_weight > 0.0)
     eff_srd_weight = float(args.srd_weight)
     eff_tau_t = float(args.srd_tau_t)
     sowf_buf, ep0_blocks, ep0_norm, ref_blocks, ref_norm = None, None, None, None, None
+    closer_blocks, closer_norm, closer_protos = None, None, None
     cov_loader = val_eval_loader if val_eval_loader is not None else lab_eval_loader
 
-    if use_srd:
+    if use_closer:
+        print(f"[CloSeR] Training Stage-1 Closed-Set Teacher on D_L ({len(train_dataset.labelled_dataset)} imgs, K={K}, ep={args.closer_epochs})...", flush=True)
+        closer_blocks, closer_norm, closer_protos = train_closed_set_teacher(
+            backbone, train_dataset.labelled_dataset, K, args.grad_from_block,
+            epochs=args.closer_epochs, lr=args.closer_lr, batch_size=args.batch_size,
+            num_workers=min(2, args.num_workers), device=DEVICE,
+        )
+    elif use_srd:
         sowf_buf = OnlineSOWFBuffer(dim=768, mode=args.sowf_mode, shrinkage="oas", dual_beta=args.sowf_beta).to(DEVICE)
         ep0_blocks, ep0_norm = clone_tail_blocks(backbone, args.grad_from_block)
         ref_blocks, ref_norm = clone_tail_blocks(backbone, args.grad_from_block)
@@ -421,6 +439,10 @@ def main() -> None:
                     with torch.no_grad():
                         r_cls = forward_tail_cls(frozen_x, ref_blocks, ref_norm, backbone)
                         e0_cls = forward_tail_cls(frozen_x, ep0_blocks, ep0_norm, backbone)
+                elif use_closer:
+                    with torch.no_grad():
+                        r_cls = forward_tail_cls(frozen_x, closer_blocks, closer_norm, backbone)
+                        e0_cls = None
                 else:
                     r_cls, e0_cls = None, None
 
@@ -447,6 +469,12 @@ def main() -> None:
                     anchor_alpha=args.anchor_alpha, cross_view=True,
                 )
                 loss = loss + eff_srd_weight * srd_loss
+            elif use_closer:
+                srd_loss = closer_urd_loss(
+                    s_cls.float(), z_teacher=r_cls.float(), teacher_protos=closer_protos,
+                    n_views=2, tau_student=args.srd_tau_s, tau_teacher=eff_tau_t, global_weight=0.5,
+                )
+                loss = loss + eff_srd_weight * srd_loss
             else:
                 srd_loss = loss.new_tensor(0.0)
             if args.bia_lambda > 0.0:
@@ -461,7 +489,7 @@ def main() -> None:
 
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
-            if lpft_on and epoch < int(args.bb_warmup_epochs):
+            if lpft_on and (epoch < int(args.bb_warmup_epochs) or float(args.bb_lr_scale) <= 0.0):
                 for g in optimizer.param_groups:
                     if g.get("role") == "bb":
                         for p in g["params"]:
@@ -511,6 +539,14 @@ def main() -> None:
                 w = csv.DictWriter(f, fieldnames=list(milestone_rows[0].keys()))
                 w.writeheader()
                 w.writerows(milestone_rows)
+            if args.dump_milestone_npz and ep1 != args.epochs:
+                np.savez_compressed(
+                    out_dir / f"ep{ep1:03d}_features.npz",
+                    x_lab=xl_f.astype(np.float16), y_lab=yl_f,
+                    x_du=xu_f.astype(np.float16), y_du=yu_f,
+                    x_test=xt_f.astype(np.float16), y_test=yt_f,
+                    num_known=np.int64(K), num_classes=np.int64(C),
+                )
             if ep1 == args.epochs:
                 save_kw = dict(
                     x_lab=xl_f, y_lab=yl_f, x_du=xu_f, y_du=yu_f, logits_du=lu_f,

@@ -49,7 +49,12 @@ from sowf_a6000.bacon_modules import (
     soft_pseudo_label_contrastive_loss,
 )
 from sowf_a6000.eval_suite import eval_locked_3seed
-from sowf_a6000.swgt_losses import OnlineSOWFBuffer, spectral_relational_distill_loss
+from sowf_a6000.swgt_losses import (
+    OnlineSOWFBuffer,
+    closer_urd_loss,
+    spectral_relational_distill_loss,
+    train_closed_set_teacher,
+)
 from sowf_a6000.train_simgcd_killtest import (
     DEVICE,
     _DictRemap,
@@ -197,9 +202,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--srd_tau_s", type=float, default=0.15)
     p.add_argument("--srd_tau_t", type=float, default=0.10)
     p.add_argument("--bia_lambda", type=float, default=0.0, help="BIA (ICLR 2026) nuclear-norm regularizer weight on unlabeled CLS tokens (official default 0.004)")
+    p.add_argument("--closer_teacher", action="store_true", default=False, help="CloSeR (ECCV 2026) Stage-1 Closed-Set Teacher on D_L + Stage-2 URD")
+    p.add_argument("--closer_epochs", type=int, default=20, help="CloSeR Stage-1 closed-set teacher training epochs on D_L")
+    p.add_argument("--closer_lr", type=float, default=0.05, help="CloSeR Stage-1 closed-set teacher LR")
     p.add_argument("--adaptive_srd", action="store_true", default=False)
     p.add_argument("--auto_match_tau", action="store_true", default=False)
     p.add_argument("--eval_epochs", type=str, default="", help="Comma-separated 1-based milestone epochs")
+    p.add_argument("--dump_milestone_npz", action="store_true", default=False, help="Save compact float16 epXXX_features.npz at every eval milestone")
     p.add_argument("--out_root", type=str, required=True)
     p.add_argument("--overwrite", action="store_true", default=False)
     return p
@@ -328,11 +337,20 @@ def main() -> None:
     est_freqs = _estimate_freqs(xl0, ll0, yl0, xu0, lu0, seed_val=args.seed)
     logit_adj = distribution_logit_adjustment(est_freqs, strength=args.logit_adj_strength)
 
-    use_srd = args.srd_weight > 0.0
+    use_srd = (args.srd_weight > 0.0) and (not args.closer_teacher)
+    use_closer = bool(args.closer_teacher) and (args.srd_weight > 0.0)
     eff_srd_weight = float(args.srd_weight)
     eff_tau_t = float(args.srd_tau_t)
     sowf_buf, ep0_blocks, ep0_norm, ref_blocks, ref_norm = None, None, None, None, None
-    if use_srd:
+    closer_blocks, closer_norm, closer_protos = None, None, None
+    if use_closer:
+        print(f"[BACON CloSeR] Training Stage-1 Closed-Set Teacher on D_L ({len(train_dataset.labelled_dataset)} imgs, K={K}, ep={args.closer_epochs})...", flush=True)
+        closer_blocks, closer_norm, closer_protos = train_closed_set_teacher(
+            ce_bb, train_dataset.labelled_dataset, K, args.grad_from_block,
+            epochs=args.closer_epochs, lr=args.closer_lr, batch_size=args.batch_size,
+            num_workers=min(2, args.num_workers), device=DEVICE,
+        )
+    elif use_srd:
         sowf_buf = OnlineSOWFBuffer(dim=768, mode=args.sowf_mode, shrinkage="oas", dual_beta=args.sowf_beta).to(DEVICE)
         ep0_blocks, ep0_norm = snapshot_tail(cl_tail_blocks, cl_tail_norm)
         ref_blocks, ref_norm = snapshot_tail(cl_tail_blocks, cl_tail_norm)
@@ -381,6 +399,9 @@ def main() -> None:
                     if use_srd:
                         r_cls = forward_tail_cls(frozen_x, ref_blocks, ref_norm, ce_bb).float()
                         e0_cls = forward_tail_cls(frozen_x, ep0_blocks, ep0_norm, ce_bb).float()
+                    elif use_closer:
+                        r_cls = forward_tail_cls(frozen_x, closer_blocks, closer_norm, ce_bb).float()
+                        e0_cls = None
                     else:
                         r_cls, e0_cls = None, None
                     if args.use_ema_teacher:
@@ -411,6 +432,13 @@ def main() -> None:
                 )
                 ce_total = ce_obj + 0.5 * eff_srd_weight * srd_ce
                 srd_ce_val = float(srd_ce.item())
+            elif use_closer:
+                srd_ce = closer_urd_loss(
+                    ce_cls.float(), z_teacher=r_cls, teacher_protos=closer_protos,
+                    n_views=2, tau_student=args.srd_tau_s, tau_teacher=eff_tau_t, global_weight=0.5,
+                )
+                ce_total = ce_obj + 0.5 * eff_srd_weight * srd_ce
+                srd_ce_val = float(srd_ce.item())
             else:
                 ce_total = ce_obj
                 srd_ce_val = 0.0
@@ -426,7 +454,7 @@ def main() -> None:
             ce_val = float(ce_obj.item())
             logits_det = logits_f.detach()
             scaler.scale(ce_total).backward()
-            if lpft_on and epoch < int(args.bb_warmup_epochs):
+            if lpft_on and (epoch < int(args.bb_warmup_epochs) or float(args.bb_lr_scale) <= 0.0):
                 for g in optimizer_ce.param_groups:
                     if g.get("role") == "bb":
                         for p in g["params"]:
@@ -463,6 +491,13 @@ def main() -> None:
                 )
                 cl_total = cl_obj + 0.5 * eff_srd_weight * srd_cl
                 srd_cl_val = float(srd_cl.item())
+            elif use_closer:
+                srd_cl = closer_urd_loss(
+                    cl_cls.float(), z_teacher=r_cls, teacher_protos=closer_protos,
+                    n_views=2, tau_student=args.srd_tau_s, tau_teacher=eff_tau_t, global_weight=0.5,
+                )
+                cl_total = cl_obj + 0.5 * eff_srd_weight * srd_cl
+                srd_cl_val = float(srd_cl.item())
             else:
                 cl_total = cl_obj
                 srd_cl_val = 0.0
@@ -477,7 +512,7 @@ def main() -> None:
                     cl_total = cl_total + 0.5 * float(args.bia_lambda) * bia_cl
             cl_val = float(cl_obj.item())
             scaler.scale(cl_total).backward()
-            if lpft_on and epoch < int(args.bb_warmup_epochs):
+            if lpft_on and (epoch < int(args.bb_warmup_epochs) or float(args.bb_lr_scale) <= 0.0):
                 for g in optimizer_cl.param_groups:
                     if g.get("role") == "bb":
                         for p in g["params"]:
@@ -489,7 +524,7 @@ def main() -> None:
                 ema_update_ce_teacher(t_ce_blocks, t_ce_head, ce_bb, ce_head, args.grad_from_block, teacher_m)
 
             srd_val = 0.5 * (srd_ce_val + srd_cl_val)
-            m_tot += ce_val + cl_val + (eff_srd_weight * srd_val if use_srd else 0.0)
+            m_tot += ce_val + cl_val + (eff_srd_weight * srd_val if (use_srd or use_closer) else 0.0)
             m_ce += ce_val; m_cl += cl_val; m_srd += srd_val; n_st += 1
 
         scheduler_ce.step()
@@ -526,6 +561,14 @@ def main() -> None:
                 w = csv.DictWriter(f, fieldnames=list(milestone_rows[0].keys()))
                 w.writeheader()
                 w.writerows(milestone_rows)
+            if args.dump_milestone_npz and ep1 != args.epochs:
+                np.savez_compressed(
+                    out_dir / f"ep{ep1:03d}_features.npz",
+                    x_lab=xl_f.astype(np.float16), y_lab=yl_f,
+                    x_du=xu_f.astype(np.float16), y_du=yu_f,
+                    x_test=xt_f.astype(np.float16), y_test=yt_f,
+                    num_known=np.int64(K), num_classes=np.int64(C),
+                )
             if ep1 == args.epochs:
                 np.savez_compressed(
                     out_dir / "final_features.npz",
