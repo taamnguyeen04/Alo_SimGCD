@@ -173,6 +173,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--batch_size", type=int, default=128)
     p.add_argument("--num_workers", type=int, default=8)
     p.add_argument("--lr", type=float, default=0.1)
+    p.add_argument("--bb_warmup_epochs", type=int, default=0, help="LP-FT/M1 control: freeze CE+CL backbones for first W epochs")
+    p.add_argument("--bb_lr_scale", type=float, default=1.0, help="LP-FT/M1 control: CE+CL backbone LR multiplier after warmup (e.g. 0.2)")
     p.add_argument("--weight_decay", type=float, default=5e-5, help="SGD weight decay (official BaCon bacon.py=5e-5)")
     p.add_argument("--grad_from_block", type=int, default=11)
     # Official BaCon (NeurIPS 2023) parity hyperparameters (previously hardcoded to non-official values)
@@ -271,13 +273,37 @@ def main() -> None:
         in_dim=768, out_dim=65536, num_layers=3, hidden_dim=2048, bottleneck_dim=256, use_bn=False, norm_last_layer=True
     ).to(DEVICE)
 
-    # Separate CE and CL optimizers & cosine schedulers (exact official BaCon parity)
-    ce_module = nn.ModuleList([ce_bb, ce_head])
-    cl_trainable_params = [p for p in list(cl_tail_blocks.parameters()) + list(cl_head.parameters()) if p.requires_grad]
-    optimizer_ce = SGD(get_params_groups(ce_module), lr=args.lr, momentum=0.9, weight_decay=args.weight_decay)
-    optimizer_cl = SGD(cl_trainable_params, lr=args.lr, momentum=0.9, weight_decay=args.weight_decay)
-    scheduler_ce = lr_scheduler.CosineAnnealingLR(optimizer_ce, T_max=args.epochs, eta_min=args.lr * 1e-3)
-    scheduler_cl = lr_scheduler.CosineAnnealingLR(optimizer_cl, T_max=args.epochs, eta_min=args.lr * 1e-3)
+    # Separate CE and CL optimizers & cosine schedulers (exact official BaCon parity + optional LP-FT/M1 control)
+    lpft_on = (int(args.bb_warmup_epochs) > 0) or (float(args.bb_lr_scale) < 1.0)
+    if lpft_on:
+        w_ep, s_bb, tot_ep = int(args.bb_warmup_epochs), float(args.bb_lr_scale), max(int(args.epochs), 1)
+        def _cos(ep: int) -> float:
+            return 1e-3 + (1.0 - 1e-3) * 0.5 * (1.0 + math.cos(math.pi * ep / tot_ep))
+        ce_bb_g = [{**g, "role": "bb"} for g in get_params_groups(ce_bb)]
+        ce_hd_g = [{**g, "role": "head"} for g in get_params_groups(ce_head)]
+        optimizer_ce = SGD(ce_bb_g + ce_hd_g, lr=args.lr, momentum=0.9, weight_decay=args.weight_decay)
+        cl_bb_p = [p for p in cl_tail_blocks.parameters() if p.requires_grad]
+        cl_hd_p = [p for p in cl_head.parameters() if p.requires_grad]
+        optimizer_cl = SGD(
+            [{"params": cl_bb_p, "role": "bb"}, {"params": cl_hd_p, "role": "head"}],
+            lr=args.lr, momentum=0.9, weight_decay=args.weight_decay,
+        )
+        def _make_lmb(opt):
+            return [
+                (lambda ep, _w=w_ep, _s=s_bb: 0.0 if ep < _w else _s * _cos(ep)) if g.get("role") == "bb"
+                else (lambda ep: _cos(ep))
+                for g in opt.param_groups
+            ]
+        scheduler_ce = lr_scheduler.LambdaLR(optimizer_ce, lr_lambda=_make_lmb(optimizer_ce))
+        scheduler_cl = lr_scheduler.LambdaLR(optimizer_cl, lr_lambda=_make_lmb(optimizer_cl))
+        print(f"[BACON LP-FT/M1] ON (warmup={w_ep} ep, bb_lr_scale={s_bb})", flush=True)
+    else:
+        ce_module = nn.ModuleList([ce_bb, ce_head])
+        cl_trainable_params = [p for p in list(cl_tail_blocks.parameters()) + list(cl_head.parameters()) if p.requires_grad]
+        optimizer_ce = SGD(get_params_groups(ce_module), lr=args.lr, momentum=0.9, weight_decay=args.weight_decay)
+        optimizer_cl = SGD(cl_trainable_params, lr=args.lr, momentum=0.9, weight_decay=args.weight_decay)
+        scheduler_ce = lr_scheduler.CosineAnnealingLR(optimizer_ce, T_max=args.epochs, eta_min=args.lr * 1e-3)
+        scheduler_cl = lr_scheduler.CosineAnnealingLR(optimizer_cl, T_max=args.epochs, eta_min=args.lr * 1e-3)
 
     t_ce_blocks, t_ce_norm, t_ce_head = None, None, None
     if args.use_ema_teacher:
@@ -399,6 +425,11 @@ def main() -> None:
             ce_val = float(ce_obj.item())
             logits_det = logits_f.detach()
             scaler.scale(ce_total).backward()
+            if lpft_on and epoch < int(args.bb_warmup_epochs):
+                for g in optimizer_ce.param_groups:
+                    if g.get("role") == "bb":
+                        for p in g["params"]:
+                            p.grad = None
             scaler.step(optimizer_ce)
 
             # Stage 2: CL branch (separate optimizer_cl, exact BaCon parity)
@@ -445,6 +476,11 @@ def main() -> None:
                     cl_total = cl_total + 0.5 * float(args.bia_lambda) * bia_cl
             cl_val = float(cl_obj.item())
             scaler.scale(cl_total).backward()
+            if lpft_on and epoch < int(args.bb_warmup_epochs):
+                for g in optimizer_cl.param_groups:
+                    if g.get("role") == "bb":
+                        for p in g["params"]:
+                            p.grad = None
             scaler.step(optimizer_cl)
             scaler.update()
 

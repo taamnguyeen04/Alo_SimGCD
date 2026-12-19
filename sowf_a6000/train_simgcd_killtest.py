@@ -237,6 +237,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--batch_size", type=int, default=128)
     p.add_argument("--num_workers", type=int, default=8)
     p.add_argument("--lr", type=float, default=0.1)
+    p.add_argument("--bb_warmup_epochs", type=int, default=0, help="LP-FT/M1 control: freeze backbone for first W epochs")
+    p.add_argument("--bb_lr_scale", type=float, default=1.0, help="LP-FT/M1 control: backbone LR multiplier after warmup (e.g. 0.2)")
     p.add_argument("--grad_from_block", type=int, default=11)
     p.add_argument("--srd_weight", type=float, default=0.0)
     p.add_argument("--sowf_mode", type=str, default="dual_pow", choices=["raw", "wiener", "dual_pow", "eb_sat"])
@@ -343,8 +345,24 @@ def main() -> None:
     projector = DINOHead(in_dim=768, out_dim=C, nlayers=3).to(DEVICE)
     student = nn.Sequential(backbone, projector).to(DEVICE)
 
-    optimizer = SGD(get_params_groups(student), lr=args.lr, momentum=0.9, weight_decay=5e-5)
-    scheduler = lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=args.lr * 1e-3)
+    lpft_on = (int(args.bb_warmup_epochs) > 0) or (float(args.bb_lr_scale) < 1.0)
+    if lpft_on:
+        bb_groups = [{**g, "role": "bb"} for g in get_params_groups(backbone)]
+        hd_groups = [{**g, "role": "head"} for g in get_params_groups(projector)]
+        optimizer = SGD(bb_groups + hd_groups, lr=args.lr, momentum=0.9, weight_decay=5e-5)
+        w_ep, s_bb, tot_ep = int(args.bb_warmup_epochs), float(args.bb_lr_scale), max(int(args.epochs), 1)
+        def _cos(ep: int) -> float:
+            return 1e-3 + (1.0 - 1e-3) * 0.5 * (1.0 + float(np.cos(np.pi * ep / tot_ep)))
+        lambdas = [
+            (lambda ep, _w=w_ep, _s=s_bb: 0.0 if ep < _w else _s * _cos(ep)) if g.get("role") == "bb"
+            else (lambda ep: _cos(ep))
+            for g in optimizer.param_groups
+        ]
+        scheduler = lr_scheduler.LambdaLR(optimizer, lr_lambda=lambdas)
+        print(f"[SIMGCD LP-FT] ON (warmup={w_ep} ep, bb_lr_scale={s_bb})", flush=True)
+    else:
+        optimizer = SGD(get_params_groups(student), lr=args.lr, momentum=0.9, weight_decay=5e-5)
+        scheduler = lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs, eta_min=args.lr * 1e-3)
     cluster_criterion = DistillLoss(
         warmup_teacher_temp_epochs=min(30, max(5, args.epochs // 3)),
         nepochs=args.epochs, ncrops=2, warmup_teacher_temp=0.07, teacher_temp=0.04,
@@ -443,6 +461,11 @@ def main() -> None:
 
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
+            if lpft_on and epoch < int(args.bb_warmup_epochs):
+                for g in optimizer.param_groups:
+                    if g.get("role") == "bb":
+                        for p in g["params"]:
+                            p.grad = None
             scaler.step(optimizer)
             scaler.update()
 
