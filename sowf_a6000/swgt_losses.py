@@ -180,7 +180,8 @@ def train_closed_set_teacher(
     proto_head = nn.Linear(768, int(num_known), bias=False).to(device)
     loader = DataLoader(
         lab_train_ds, batch_size=min(batch_size, max(8, len(lab_train_ds))),
-        shuffle=True, num_workers=num_workers, drop_last=False, pin_memory=(device.type == "cuda"),
+        shuffle=True, num_workers=num_workers, drop_last=False,
+        pin_memory=(device.type == "cuda"), persistent_workers=(num_workers > 0),
     )
 
     # Warm-start prototypes with frozen D_L class centroids for stable fast convergence
