@@ -135,7 +135,7 @@ def main() -> None:
     ap.add_argument("--kaggle_user", type=str, default=None)
     ap.add_argument("--dataset_slug", type=str, default="nguyntrnminhtm/gcd-data")
     ap.add_argument("--dry_run", action="store_true", default=False)
-    a = ap.parse_args()
+    a, extra_args = ap.parse_known_args()
 
     ds = map_dataset_name(a.dataset)
     user = a.kaggle_user or detect_kaggle_username()
@@ -166,6 +166,8 @@ def main() -> None:
         runner_args.append("--adaptive_srd")
     if a.auto_match_tau:
         runner_args.append("--auto_match_tau")
+    if extra_args:
+        runner_args.extend(extra_args)
 
     # Local dry-run validation before pushing
     v = subprocess.run([sys.executable, str(REPO / runner_args[0]), *runner_args[1:], "--dry_run"], cwd=str(REPO), capture_output=True, text=True)

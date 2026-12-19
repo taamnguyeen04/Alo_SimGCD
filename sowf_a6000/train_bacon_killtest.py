@@ -167,6 +167,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser("A6000 BaCon Cross-Host Trainer (Plain vs SW-GCD vs NO-PLDA)")
     p.add_argument("--run_name", type=str, required=True)
     p.add_argument("--dataset", type=str, required=True, choices=["aircraft", "scars", "cub", "imagenet_100", "herbarium_19", "cifar100"])
+    p.add_argument("--backbone", type=str, default="dinov2_vitb14", choices=["dinov2_vitb14", "dino_vitb16", "dinov2_vitb14_reg"], help="Backbone (dino_vitb16 = official BaCon paper DINOv1, dinov2_vitb14 = DINOv2)")
     p.add_argument("--imb_ratio", type=int, default=None)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--epochs", type=int, default=100)
@@ -257,15 +258,15 @@ def main() -> None:
     test_eval_loader = DataLoader(test_dataset, num_workers=nw_eval, batch_size=256, shuffle=False, pin_memory=pin)
 
     print(
-        f"[START BACON] {args.run_name} | {args.dataset} imb={args.imb_ratio} (C={C}, K={K}) | "
-        f"D_L={label_len} D_U={unlabelled_len} Test={len(test_dataset)} | seed={args.seed} ep={args.epochs} "
+        f"[START BACON] {args.run_name} | {args.dataset} imb={args.imb_ratio} (C={C}, K={K}) | bb={args.backbone} | "
+        f"D_L={label_len} D_U={unlabelled_len} Test={len(test_dataset)} | seed={args.seed} ep={args.epochs} bs={args.batch_size} "
         f"| bacon(p={args.dist_power},memax={args.memax_weight},cl_wu={args.cl_warmup},a_k={args.known_sampling_power},a_u={args.novel_sampling_power},wd={args.weight_decay},freq={args.freq_mode}/ema={args.freq_ema},ema_t={args.use_ema_teacher}) "
         f"| srd={args.srd_weight}({args.sowf_mode},a={args.anchor_alpha},R={args.sowf_refresh},tau={args.srd_tau_s}/{args.srd_tau_t},adapt={args.adaptive_srd}) "
         f"| bia={args.bia_lambda} | milestones={eval_milestones}",
         flush=True,
     )
 
-    ce_bb = load_backbone("dinov2_vitb14", pretrained=True).to(DEVICE)
+    ce_bb = load_backbone(args.backbone, pretrained=True).to(DEVICE)
     set_finetune_blocks(ce_bb, args.grad_from_block)
     cl_tail_blocks, cl_tail_norm = clone_trainable_tail(ce_bb, args.grad_from_block)
     ce_head = CosineClassifier(768, C, norm_last_layer=True).to(DEVICE)

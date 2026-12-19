@@ -52,7 +52,7 @@ def main() -> None:
     p.add_argument("--eval_epochs", type=str, default="30,60,100,200")
     p.add_argument("--out_root", type=str, default="/kaggle/working/sowf_out")
     p.add_argument("--dry_run", action="store_true", default=False)
-    a = p.parse_args()
+    a, extra_args = p.parse_known_args()
 
     ds = map_dataset_name(a.dataset)
     os.chdir(str(BUNDLE_ROOT))
@@ -123,6 +123,8 @@ def main() -> None:
         cmd.append("--adaptive_srd")
     if a.auto_match_tau:
         cmd.append("--auto_match_tau")
+    if extra_args:
+        cmd.extend(extra_args)
 
     print("[Kaggle SOWF Runner] cmd:\n  " + " ".join(cmd), flush=True)
     if a.dry_run:
