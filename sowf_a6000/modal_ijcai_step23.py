@@ -125,6 +125,18 @@ def prep_cache() -> str:
         torch.hub.set_dir(f"{TORCH_CACHE_DIR}/hub")
         torch.hub.load("facebookresearch/dinov2", "dinov2_vitb14", pretrained=True, trust_repo=True)
 
+    # Extract lightweight 17,205-image IN100-LT tar if uploaded to /data/in100_lt_17k.tar
+    in100_tar = f"{DATA_DIR}/in100_lt_17k.tar"
+    in100_dir = f"{DATA_DIR}/imagenet"
+    if os.path.isfile(in100_tar) and not os.path.isdir(f"{in100_dir}/train"):
+        import tarfile, time
+        t0 = time.time()
+        os.makedirs(in100_dir, exist_ok=True)
+        print(f"  [EXTRACT] Extracting {in100_tar} -> {in100_dir} ...", flush=True)
+        with tarfile.open(in100_tar, "r") as tf:
+            tf.extractall(in100_dir)
+        print(f"  [EXTRACT DONE] {in100_dir} ready in {time.time() - t0:.1f}s", flush=True)
+
     env = _detect_data_env()
     for k in ("SIMGCD_IMAGENET_ROOT", "SIMGCD_CIFAR100_ROOT", "SIMGCD_AIRCRAFT_ROOT", "SIMGCD_HERBARIUM_ROOT", "SIMGCD_DINO_WEIGHTS"):
         v = env.get(k, "(unset)")
@@ -357,9 +369,18 @@ PACKS: Dict[str, List[Dict]] = {
 
 @app.local_entrypoint()
 def launch_pack(pack: str = "wsfourplh27"):
-    if pack not in PACKS:
-        raise ValueError(f"Unknown pack '{pack}'. Choose from {list(PACKS.keys())}")
-    jobs = PACKS[pack]
+    if pack == "in100_all":
+        jobs = list(PACKS["wsfourplh27"]) + [
+            j for j in PACKS["wstwoplh13"] if "imagenet_100" in j["flags"]
+        ]
+    elif pack == "in100_16x50":
+        jobs = list(PACKS["wsfourplh27"])
+    elif pack == "in100_4x100":
+        jobs = [j for j in PACKS["wstwoplh13"] if "imagenet_100" in j["flags"]]
+    elif pack in PACKS:
+        jobs = PACKS[pack]
+    else:
+        raise ValueError(f"Unknown pack '{pack}'. Choose from {list(PACKS.keys()) + ['in100_all', 'in100_16x50', 'in100_4x100']}")
     print(f"[LAUNCH] pack={pack} ({len(jobs)} parallel L4 jobs)", flush=True)
     prep_cache.remote()
     handles = []
