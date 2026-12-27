@@ -209,6 +209,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--auto_match_tau", action="store_true", default=False)
     p.add_argument("--eval_epochs", type=str, default="", help="Comma-separated 1-based milestone epochs")
     p.add_argument("--dump_milestone_npz", action="store_true", default=False, help="Save compact float16 epXXX_features.npz at every eval milestone")
+    p.add_argument("--save_ckpt", action="store_true", default=True, help="Save last.pt, best_du.pt, and best_test.pt")
+    p.add_argument("--no_save_ckpt", action="store_true", default=False, help="Disable saving .pt checkpoints")
     p.add_argument("--out_root", type=str, required=True)
     p.add_argument("--overwrite", action="store_true", default=False)
     return p
@@ -367,6 +369,9 @@ def main() -> None:
     sup_w = 0.35
     cl_warmup = int(args.cl_warmup)
     milestone_rows: List[Dict] = []
+    do_save_ckpt = bool(args.save_ckpt and not args.no_save_ckpt)
+    best_du_score, best_du_epoch = -1.0, -1
+    best_test_score, best_test_epoch = -1.0, -1
 
     for epoch in range(args.epochs):
         t_ep = time.time()
@@ -561,6 +566,38 @@ def main() -> None:
                 w = csv.DictWriter(f, fieldnames=list(milestone_rows[0].keys()))
                 w.writeheader()
                 w.writerows(milestone_rows)
+            if do_save_ckpt:
+                base_ckpt = {
+                    "host": "BaCon",
+                    "epoch": ep1,
+                    "ce_bb": ce_bb.state_dict(),
+                    "ce_head": ce_head.state_dict(),
+                    "cl_tail_blocks": cl_tail_blocks.state_dict(),
+                    "cl_tail_norm": cl_tail_norm.state_dict(),
+                    "cl_head": cl_head.state_dict(),
+                    "sowf_buf": sowf_buf.state_dict() if sowf_buf is not None else None,
+                    "num_known": K,
+                    "num_classes": C,
+                    "metrics": ev,
+                    "args": vars(args),
+                }
+                torch.save({
+                    **base_ckpt,
+                    "optimizer_ce": optimizer_ce.state_dict(),
+                    "optimizer_cl": optimizer_cl.state_dict(),
+                    "scheduler_ce": scheduler_ce.state_dict(),
+                    "scheduler_cl": scheduler_cl.state_dict(),
+                }, out_dir / "last.pt")
+                du_score = float(ev.get("plda_du_cw_mac", ev.get("raw_du_cw_mac", -1.0)))
+                te_score = float(ev.get("plda_te_cw", ev.get("raw_te_cw", ev.get("head_te_mac", -1.0))))
+                if du_score > best_du_score:
+                    best_du_score, best_du_epoch = du_score, ep1
+                    torch.save(base_ckpt, out_dir / "best_du.pt")
+                    print(f"  [CKPT] saved best_du.pt (ep={ep1}, DU PLDA+CW={du_score:.2f})", flush=True)
+                if te_score > best_test_score:
+                    best_test_score, best_test_epoch = te_score, ep1
+                    torch.save(base_ckpt, out_dir / "best_test.pt")
+                    print(f"  [CKPT] saved best_test.pt (ep={ep1}, Test PLDA+CW={te_score:.2f})", flush=True)
             if args.dump_milestone_npz and ep1 != args.epochs:
                 np.savez_compressed(
                     out_dir / f"ep{ep1:03d}_features.npz",
@@ -589,6 +626,8 @@ def main() -> None:
                         "use_ema_teacher": args.use_ema_teacher, "teacher_m0": args.teacher_m0,
                     },
                     "train_sec": round(time.time() - t0, 1),
+                    "best_du_epoch": best_du_epoch, "best_du_score": round(best_du_score, 4),
+                    "best_test_epoch": best_test_epoch, "best_test_score": round(best_test_score, 4),
                     "final_metrics": ev, "milestones": milestone_rows,
                 }
                 (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
