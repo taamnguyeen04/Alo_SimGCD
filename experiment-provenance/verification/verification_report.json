@@ -1,0 +1,28 @@
+{
+  "archive_branch": "archive/provenance-plda-cw-sw-20261229",
+  "archive_commit_sha": "64143f4c6ee284d5b5e934edd0c9b2355b69f5cb",
+  "total_runs": 165,
+  "total_physical_logs": 118,
+  "unique_logs": 111,
+  "duplicate_logs": 7,
+  "snapshots_pushed": 7,
+  "provenance_counts_after_v5": {
+    "RECOVERED": 109,
+    "PARTIAL": 33,
+    "VERIFIED": 23
+  },
+  "checks": {
+    "1_all_run_ids_unique": true,
+    "2_all_logs_inventoried": true,
+    "3_duplicate_logs_flagged": true,
+    "4_archive_commit_sha_40char": true,
+    "5_remote_urls_use_immutable_sha": true,
+    "6_snapshot_tree_sha256_64char": true,
+    "7_per_run_manifests_present": true,
+    "8_no_guessed_defaults_in_sheet2": true,
+    "9_verified_runs_have_full_evidence": true,
+    "10_comparisons_strict_taxonomy": true,
+    "11_seal_ep30_kept_flagged_partial": true,
+    "12_e4_v3_runtime_patches_archived": true
+  }
+}
