@@ -1,0 +1,129 @@
+set,arm,seed,run,path,env
+air,agree,0,v8e_air_s0_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_air_s0_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,agree,1,v8e_air_s1_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_air_s1_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,agree,2,v8e_air_s2_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_air_s2_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,agree,3,v8e_air_s3_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_air_s3_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,agree,4,v8e_air_s4_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_air_s4_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,agreem,0,v8e_air_s0_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_air_s0_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,agreem,1,v8e_air_s1_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_air_s1_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,agreem,2,v8e_air_s2_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_air_s2_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,agreem,3,v8e_air_s3_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_air_s3_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,agreem,4,v8e_air_s4_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_air_s4_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,all,0,v8_air_s0_100ep_pe06_all,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8_air_s0_100ep_pe06_all,
+air,all,1,v8_air_s1_100ep_pe06_all,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8_air_s1_100ep_pe06_all,
+air,all,2,v8_air_s2_100ep_pe06_all,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8_air_s2_100ep_pe06_all,
+air,all_w03,0,v8e_air_s0_100ep_all_w03,MISSING,
+air,all_w03,1,v8e_air_s1_100ep_all_w03,MISSING,
+air,all_w03,2,v8e_air_s2_100ep_all_w03,MISSING,
+air,all_w03,3,v8e_air_s3_100ep_all_w03,MISSING,
+air,all_w03,4,v8e_air_s4_100ep_all_w03,MISSING,
+air,base,0,bacon_v2_air_s0_100ep_swgcd_a0,D:\gcd-hosts\research_redesign\evidence\modal_bacon_v2\bacon_v2_air_s0_100ep_swgcd_a0,
+air,base,1,bacon_v2_air_s1_100ep_swgcd_a0,D:\gcd-hosts\research_redesign\evidence\modal_bacon_v2\bacon_v2_air_s1_100ep_swgcd_a0,
+air,base,2,bacon_v2_air_s2_100ep_swgcd_a0,D:\gcd-hosts\research_redesign\evidence\modal_bacon_v2\bacon_v2_air_s2_100ep_swgcd_a0,
+air,base,3,v8e_air_s3_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_air_s3_100ep_base,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,base,4,v8e_air_s4_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_air_s4_100ep_base,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,ood,0,v8_air_s0_100ep_pe06_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8_air_s0_100ep_pe06_ood,
+air,ood,1,v8_air_s1_100ep_pe06_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8_air_s1_100ep_pe06_ood,
+air,ood,2,v8_air_s2_100ep_pe06_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8_air_s2_100ep_pe06_ood,
+air,ood,3,v8e_air_s3_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_air_s3_100ep_ood,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,ood,4,v8e_air_s4_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_air_s4_100ep_ood,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,ood_nocal,0,v8e_air_s0_100ep_ood_nocal,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_air_s0_100ep_ood_nocal,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,ood_nocal,1,v8e_air_s1_100ep_ood_nocal,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_air_s1_100ep_ood_nocal,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,ood_nocal,2,v8e_air_s2_100ep_ood_nocal,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_air_s2_100ep_ood_nocal,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,ood_nocal,3,v8e_air_s3_100ep_ood_nocal,MISSING,
+air,ood_nocal,4,v8e_air_s4_100ep_ood_nocal,MISSING,
+air,ood_noopen,0,v8e_air_s0_100ep_ood_noopen,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_air_s0_100ep_ood_noopen,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,ood_noopen,1,v8e_air_s1_100ep_ood_noopen,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_air_s1_100ep_ood_noopen,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,ood_noopen,2,v8e_air_s2_100ep_ood_noopen,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_air_s2_100ep_ood_noopen,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,ood_noopen,3,v8e_air_s3_100ep_ood_noopen,MISSING,
+air,ood_noopen,4,v8e_air_s4_100ep_ood_noopen,MISSING,
+air,oodm,0,v8e_air_s0_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_air_s0_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,oodm,1,v8e_air_s1_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_air_s1_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,oodm,2,v8e_air_s2_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_air_s2_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,oodm,3,v8e_air_s3_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_air_s3_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+air,oodm,4,v8e_air_s4_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_air_s4_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+c100,agree,0,v8e_c100_s0_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\kaggle\_dl_vegapunk00_v8e-c100-k4\v8_out\v8e_c100_s0_100ep_agree,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+c100,agree,1,v8e_c100_s1_100ep_agree,MISSING,
+c100,agree,2,v8e_c100_s2_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_c100_mbbank2\v8e_c100_s2_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+c100,agreem,0,v8e_c100_s0_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_c100_tam15\v8e_c100_s0_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+c100,agreem,1,v8e_c100_s1_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_c100_mbbank2\v8e_c100_s1_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+c100,agreem,2,v8e_c100_s2_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_c100_mbbank2\v8e_c100_s2_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+c100,base,0,v8e_c100_s0_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\kaggle\_dl_vegapunk00_v8e-c100-k1\v8_out\v8e_c100_s0_100ep_base,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+c100,base,1,v8e_c100_s1_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\kaggle\_dl_vegapunk00_v8e-c100-k2\v8_out\v8e_c100_s1_100ep_base,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+c100,base,2,v8e_c100_s2_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_c100_mbbank2\v8e_c100_s2_100ep_base,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+c100,ood,0,v8e_c100_s0_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\kaggle\_dl_vegapunk00_v8e-c100-k1\v8_out\v8e_c100_s0_100ep_ood,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+c100,ood,1,v8e_c100_s1_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\kaggle\_dl_vegapunk00_v8e-c100-k2\v8_out\v8e_c100_s1_100ep_ood,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+c100,ood,2,v8e_c100_s2_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_c100_mbbank2\v8e_c100_s2_100ep_ood,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+c100,oodm,0,v8e_c100_s0_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\kaggle\_dl_vegapunk00_v8e-c100-k4\v8_out\v8e_c100_s0_100ep_oodm,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+c100,oodm,1,v8e_c100_s1_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_c100_mbbank2\v8e_c100_s1_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+c100,oodm,2,v8e_c100_s2_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_c100_mbbank2\v8e_c100_s2_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,agree,0,v8e_cars_s0_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cars_s0_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,agree,1,v8e_cars_s1_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cars_s1_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,agree,2,v8e_cars_s2_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cars_s2_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,agree,3,v8e_cars_s3_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_cars_s3_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,agree,4,v8e_cars_s4_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_cars_s4_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,agreem,0,v8e_cars_s0_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cars_s0_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,agreem,1,v8e_cars_s1_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cars_s1_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,agreem,2,v8e_cars_s2_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cars_s2_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,agreem,3,v8e_cars_s3_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_cars_s3_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,agreem,4,v8e_cars_s4_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_cars_s4_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,all,0,v8b_cars_s0_100ep_all,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8d\runs_r6\v8_modal\v8b_cars_s0_100ep_all,
+cars,all,1,v8b_cars_s1_100ep_all,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8d\runs_r6\v8_modal\v8b_cars_s1_100ep_all,
+cars,all,2,v8b_cars_s2_100ep_all,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8d\runs_r6\v8_modal\v8b_cars_s2_100ep_all,
+cars,all_w03,0,v8e_cars_s0_100ep_all_w03,MISSING,
+cars,all_w03,1,v8e_cars_s1_100ep_all_w03,MISSING,
+cars,all_w03,2,v8e_cars_s2_100ep_all_w03,MISSING,
+cars,all_w03,3,v8e_cars_s3_100ep_all_w03,MISSING,
+cars,all_w03,4,v8e_cars_s4_100ep_all_w03,MISSING,
+cars,base,0,v8b_cars_s0_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cars_s0_100ep_base,
+cars,base,1,v8b_cars_s1_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cars_s1_100ep_base,
+cars,base,2,v8b_cars_s2_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cars_s2_100ep_base,
+cars,base,3,v8e_cars_s3_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_cars_s3_100ep_base,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,base,4,v8e_cars_s4_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_cars_s4_100ep_base,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,ood,0,v8b_cars_s0_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cars_s0_100ep_ood,
+cars,ood,1,v8b_cars_s1_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cars_s1_100ep_ood,
+cars,ood,2,v8b_cars_s2_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cars_s2_100ep_ood,
+cars,ood,3,v8e_cars_s3_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_cars_s3_100ep_ood,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,ood,4,v8e_cars_s4_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_cars_s4_100ep_ood,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,ood_nocal,0,v8e_cars_s0_100ep_ood_nocal,MISSING,
+cars,ood_nocal,1,v8e_cars_s1_100ep_ood_nocal,MISSING,
+cars,ood_nocal,2,v8e_cars_s2_100ep_ood_nocal,MISSING,
+cars,ood_nocal,3,v8e_cars_s3_100ep_ood_nocal,MISSING,
+cars,ood_nocal,4,v8e_cars_s4_100ep_ood_nocal,MISSING,
+cars,ood_noopen,0,v8e_cars_s0_100ep_ood_noopen,MISSING,
+cars,ood_noopen,1,v8e_cars_s1_100ep_ood_noopen,MISSING,
+cars,ood_noopen,2,v8e_cars_s2_100ep_ood_noopen,MISSING,
+cars,ood_noopen,3,v8e_cars_s3_100ep_ood_noopen,MISSING,
+cars,ood_noopen,4,v8e_cars_s4_100ep_ood_noopen,MISSING,
+cars,oodm,0,v8e_cars_s0_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cars_s0_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,oodm,1,v8e_cars_s1_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cars_s1_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,oodm,2,v8e_cars_s2_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cars_s2_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,oodm,3,v8e_cars_s3_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_cars_s3_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cars,oodm,4,v8e_cars_s4_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc2\v8e_cars_s4_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,agree,0,v8e_cub_s0_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cub_s0_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,agree,1,v8e_cub_s1_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cub_s1_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,agree,2,v8e_cub_s2_100ep_agree,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cub_s2_100ep_agree,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,agreem,0,v8e_cub_s0_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cub_s0_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,agreem,1,v8e_cub_s1_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cub_s1_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,agreem,2,v8e_cub_s2_100ep_agreem,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cub_s2_100ep_agreem,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,all,0,v8b_cub_s0_100ep_all,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8d\runs_r6\v8_modal\v8b_cub_s0_100ep_all,
+cub,all,1,v8b_cub_s1_100ep_all,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8d\runs_r6\v8_modal\v8b_cub_s1_100ep_all,
+cub,all,2,v8b_cub_s2_100ep_all,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8d\runs_r6\v8_modal\v8b_cub_s2_100ep_all,
+cub,all_w03,0,v8e_cub_s0_100ep_all_w03,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_cub_s0_100ep_all_w03,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,all_w03,1,v8e_cub_s1_100ep_all_w03,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_cub_s1_100ep_all_w03,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,all_w03,2,v8e_cub_s2_100ep_all_w03,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_cub_s2_100ep_all_w03,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,base,0,v8b_cub_s0_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cub_s0_100ep_base,
+cub,base,1,v8b_cub_s1_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cub_s1_100ep_base,
+cub,base,2,v8b_cub_s2_100ep_base,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cub_s2_100ep_base,
+cub,ood,0,v8b_cub_s0_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cub_s0_100ep_ood,
+cub,ood,1,v8b_cub_s1_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cub_s1_100ep_ood,
+cub,ood,2,v8b_cub_s2_100ep_ood,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8b\runs_r4\v8_modal\v8b_cub_s2_100ep_ood,
+cub,ood_nocal,0,v8e_cub_s0_100ep_ood_nocal,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_cub_s0_100ep_ood_nocal,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,ood_nocal,1,v8e_cub_s1_100ep_ood_nocal,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_cub_s1_100ep_ood_nocal,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,ood_nocal,2,v8e_cub_s2_100ep_ood_nocal,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_cub_s2_100ep_ood_nocal,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,ood_noopen,0,v8e_cub_s0_100ep_ood_noopen,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_cub_s0_100ep_ood_noopen,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,ood_noopen,1,v8e_cub_s1_100ep_ood_noopen,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_cub_s1_100ep_ood_noopen,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,ood_noopen,2,v8e_cub_s2_100ep_ood_noopen,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc3\v8e_cub_s2_100ep_ood_noopen,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,oodm,0,v8e_cub_s0_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cub_s0_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,oodm,1,v8e_cub_s1_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cub_s1_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4
+cub,oodm,2,v8e_cub_s2_100ep_oodm,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8e\runs_r7\modal_acc1\v8e_cub_s2_100ep_oodm,torch=2.14.1+cu130 torchvision=0.29.2+cu132 numpy=1.26.4 scipy=1.15.3 sklearn=1.7.2 gpu=NVIDIA L4

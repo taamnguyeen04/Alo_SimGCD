@@ -1,0 +1,27 @@
+{
+  "modal": [
+    {"priority": 1, "group": "A-Herb", "profile": "wsoneplh27",       "rem_before": 17.64, "est": 13.3, "runs": ["v14_herb_s1_200ep_bacon"], "app_id": "ap-aZ6OZTKOD7Z1EXj5WzAd5D"},
+    {"priority": 1, "group": "A-Herb", "profile": "hieuphanle04-four","rem_before": 16.48, "est": 13.3, "runs": ["v14_herb_s2_200ep_bacon"], "app_id": "ap-tVhmInsNTSbP7woctWAC0X"},
+    {"priority": 1, "group": "A-Herb", "profile": "wsfourplh10",      "rem_before": 15.01, "est": 10.4, "runs": ["v14_herb_s1_200ep_simgcd"], "app_id": "ap-hx4PcRhu1IojSueE9KUSCK"},
+    {"priority": 1, "group": "A-Herb", "profile": "wsoneplh10",       "rem_before": 19.07, "est": 10.4, "runs": ["v14_herb_s2_200ep_simgcd"], "app_id": "ap-LSMzbpMIL3xrHVTSilzML9"},
+    {"priority": 1, "group": "A2-DINO-k27", "profile": "wstwoplh10",  "rem_before": 23.97, "est": 5.6,  "runs": ["v14_in100_s0_100ep_dino1", "v14_c100ir100_s0_100ep_dino1"], "app_id": "ap-elAEWIPlh786XwmEC1Ju53"},
+    {"priority": 1, "group": "A2-DINO-k28", "profile": "wsthreeplh13","rem_before": 12.47, "est": 5.6,  "runs": ["v14_in100_s1_100ep_dino1", "v14_c100ir100_s1_100ep_dino1"], "app_id": "ap-smQalaCb4QJLhtQ7NmtAOw"},
+    {"priority": 1, "group": "A2-DINO-k29", "profile": "wstwoplh27",  "rem_before": 11.08, "est": 5.6,  "runs": ["v14_in100_s2_100ep_dino1", "v14_c100ir100_s2_100ep_dino1"], "app_id": "ap-Pz6RWPzfw15HjmE5hBxBcx"},
+    {"priority": 2, "group": "A2-k22",      "profile": "wstwoplh10",  "rem_before": 23.97, "est": 4.6,  "runs": ["v14_in100_s2_100ep_simgcdslow", "v14_c100ir100_s2_100ep_simgcdslow"], "app_id": "ap-pn1kA6JUsoFjrkInT6zHfh"},
+    {"priority": 2, "group": "A2-k26",      "profile": "wsthreeplh10","rem_before": 11.83, "est": 8.0,  "runs": ["v14_herb_s0_50ep_slow", "v14_herb_s0_50ep_simgcdslow"], "app_id": "ap-3Lgy8ye1SHiWGrOtp8d1pL"},
+    {"priority": 1, "group": "BaCon-orig",  "profile": "wstwoplh10",  "rem_before": 16.22, "est": 6.2,  "runs": ["v14_in100_s0_200ep_dino1_orig"], "app_id": "ap-q5LtscQ9QcOHflVj1agZnm"},
+    {"priority": 1, "group": "BaCon-orig",  "profile": "cyclegan",    "rem_before": 29.99, "est": 5.0,  "runs": ["v14_c100ir100_s0_200ep_dino1_orig"], "app_id": "ap-pFbt9xvZKmwTyDSzXKqTB0"}
+  ],
+  "kaggle": [
+    {"priority": 2, "step": "v14", "k": 23, "acc": "tam08", "user": "zoroswordsman",    "ref": "zoroswordsman/v14-pt-k23"},
+    {"priority": 2, "step": "v14", "k": 24, "acc": "tam09", "user": "namiop",           "ref": "namiop/v14-pt-k24"},
+    {"priority": 2, "step": "v14", "k": 25, "acc": "tam10", "user": "usoppsniper",      "ref": "usoppsniper/v14-pt-k25"},
+    {"priority": 3, "step": "v12", "k": 6,  "acc": "tam11", "user": "sanjivinsmoker",   "ref": "sanjivinsmoker/v12-pt-k6"},
+    {"priority": 3, "step": "v12", "k": 7,  "acc": "tam12", "user": "tonytonychopperr", "ref": "tonytonychopperr/v12-pt-k7"},
+    {"priority": 3, "step": "v12", "k": 8,  "acc": "tam13", "user": "robinico",         "ref": "robinico/v12-pt-k8"},
+    {"priority": 3, "step": "v13", "k": 1,  "acc": "tam14", "user": "frankyshipwright", "ref": "frankyshipwright/v13-pt-k1", "note": "COMPLETE PASS (exit=0, 26 min)"},
+    {"priority": 3, "step": "v13", "k": 8,  "acc": "tam16", "user": "jinbehelmsman",    "ref": "jinbehelmsman/v13-pt-k8"},
+    {"priority": 3, "step": "v13", "k": 9,  "acc": "tam17", "user": "mihawkdracule",    "ref": "mihawkdracule/v13-pt-k9"},
+    {"priority": 3, "step": "v13", "k": 10, "acc": "tam18", "user": "nguyeentaam2004",  "ref": "nguyeentaam2004/v13-pt-k10"}
+  ]
+}

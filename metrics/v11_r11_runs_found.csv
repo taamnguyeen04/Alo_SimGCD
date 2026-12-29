@@ -1,0 +1,163 @@
+set,arm,seed,run,path,env
+air,bacon,0,v8f_air_s0_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8f\runs_r8\kaggle\_dl_tonytonychopperr_v8f-nosw-k1\v8_out\v8f_air_s0_100ep_bacon,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+air,bacon,1,v8f_air_s1_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8f\runs_r8\kaggle\_dl_zoroswordsman_v8f-nosw-k2\v8_out\v8f_air_s1_100ep_bacon,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+air,bacon,2,v8f_air_s2_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8f\runs_r8\kaggle\_dl_usoppsniper_v8f-nosw-k3\v8_out\v8f_air_s2_100ep_bacon,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+air,bacon,3,v10_air_s3_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_nguyeentaam_v10-pt-k13\v8_out\v10_air_s3_100ep_bacon,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,bacon,4,v10_air_s4_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_punk01_v10-pt-k14\v8_out\v10_air_s4_100ep_bacon,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_free,0,v11_air_s0_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyeentaam_v11-pt-k1\v8_out\v11_air_s0_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_free,1,v11_air_s1_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_punk01_v11-pt-k2\v8_out\v11_air_s1_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_free,2,v11_air_s2_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyeentaam_v11-pt-k3\v8_out\v11_air_s2_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_free,3,v11_air_s3_100ep_pt11_free,MISSING,
+air,pt11_free,4,v11_air_s4_100ep_pt11_free,MISSING,
+air,pt11_freelab,0,v11_air_s0_100ep_pt11_freelab,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_frankyshipwright_v11-pt-k30\v8_out\v11_air_s0_100ep_pt11_freelab,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_freelab,1,v11_air_s1_100ep_pt11_freelab,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_jinbehelmsman_v11-pt-k31\v8_out\v11_air_s1_100ep_pt11_freelab,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_freelab,2,v11_air_s2_100ep_pt11_freelab,MISSING,
+air,pt11_freelab,3,v11_air_s3_100ep_pt11_freelab,MISSING,
+air,pt11_freelab,4,v11_air_s4_100ep_pt11_freelab,MISSING,
+air,pt11_lab15,0,v11_air_s0_100ep_pt11_lab15,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyeentaam2004_v11-pt-k10\v8_out\v11_air_s0_100ep_pt11_lab15,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_lab15,1,v11_air_s1_100ep_pt11_lab15,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_tonytonychopperr_v11-pt-k11\v8_out\v11_air_s1_100ep_pt11_lab15,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_lab15,2,v11_air_s2_100ep_pt11_lab15,MISSING,
+air,pt11_lab15,3,v11_air_s3_100ep_pt11_lab15,MISSING,
+air,pt11_lab15,4,v11_air_s4_100ep_pt11_lab15,MISSING,
+air,pt11_nogate,0,v11_air_s0_100ep_pt11_nogate,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_sanjivinsmoker_v11-pt-k4\v8_out\v11_air_s0_100ep_pt11_nogate,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_nogate,1,v11_air_s1_100ep_pt11_nogate,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyen214_v11-pt-k5\v8_out\v11_air_s1_100ep_pt11_nogate,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_nogate,2,v11_air_s2_100ep_pt11_nogate,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_punk01_v11-pt-k6\v8_out\v11_air_s2_100ep_pt11_nogate,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_nogate,3,v11_air_s3_100ep_pt11_nogate,MISSING,
+air,pt11_nogate,4,v11_air_s4_100ep_pt11_nogate,MISSING,
+air,pt11_ns1,0,v11_air_s0_100ep_pt11_ns1,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_robinico_v11-pt-k7\v8_out\v11_air_s0_100ep_pt11_ns1,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_ns1,1,v11_air_s1_100ep_pt11_ns1,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_zoroswordsman_v11-pt-k8\v8_out\v11_air_s1_100ep_pt11_ns1,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_ns1,2,v11_air_s2_100ep_pt11_ns1,MISSING,
+air,pt11_ns1,3,v11_air_s3_100ep_pt11_ns1,MISSING,
+air,pt11_ns1,4,v11_air_s4_100ep_pt11_ns1,MISSING,
+air,pt11_w03,0,v11_air_s0_100ep_pt11_w03,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_monkeydluffy314_v11-pt-k33\v8_out\v11_air_s0_100ep_pt11_w03,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_w03,1,v11_air_s1_100ep_pt11_w03,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_mihawkdracule_v11-pt-k34\v8_out\v11_air_s1_100ep_pt11_w03,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt11_w03,2,v11_air_s2_100ep_pt11_w03,MISSING,
+air,pt11_w03,3,v11_air_s3_100ep_pt11_w03,MISSING,
+air,pt11_w03,4,v11_air_s4_100ep_pt11_w03,MISSING,
+air,pt9_w30l,0,v9_air_s0_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v9\runs_r9\kaggle\_dl_usoppsniper_v9-pt-k5\v8_out\v9_air_s0_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt9_w30l,1,v9_air_s1_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v9\runs_r9\kaggle\_dl_frankyshipwright_v9-pt-k11\v8_out\v9_air_s1_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt9_w30l,2,v9_air_s2_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v9\runs_r9\kaggle\_dl_jinbehelmsman_v9-pt-k12\v8_out\v9_air_s2_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt9_w30l,3,v10_air_s3_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_frankyshipwright_v10-pt-k15\v8_out\v10_air_s3_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,pt9_w30l,4,v10_air_s4_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_jinbehelmsman_v10-pt-k16\v8_out\v10_air_s4_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,simgcd,0,v11_air_s0_100ep_simgcd,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyenpham214_v11-pt-k16\v8_out\v11_air_s0_100ep_simgcd,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,simgcd,1,v11_air_s1_100ep_simgcd,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_kaaydee2004_v11-pt-k17\v8_out\v11_air_s1_100ep_simgcd,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,simgcd,2,v11_air_s2_100ep_simgcd,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_monkeydluffy314_v11-pt-k18\v8_out\v11_air_s2_100ep_simgcd,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,simgcd_pt,0,v11_air_s0_100ep_simgcd_pt,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyenpham214_v11-pt-k16\v8_out\v11_air_s0_100ep_simgcd_pt,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,simgcd_pt,1,v11_air_s1_100ep_simgcd_pt,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_kaaydee2004_v11-pt-k17\v8_out\v11_air_s1_100ep_simgcd_pt,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+air,simgcd_pt,2,v11_air_s2_100ep_simgcd_pt,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_monkeydluffy314_v11-pt-k18\v8_out\v11_air_s2_100ep_simgcd_pt,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,bacon,0,v10_c100_s0_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_monkeydluffy314_v10-pt-k7\v8_out\v10_c100_s0_100ep_bacon,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,bacon,1,v10_c100_s1_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_mihawkdracule_v10-pt-k8\v8_out\v10_c100_s1_100ep_bacon,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,bacon,2,v10_c100_s2_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_nguyeentaam2004_v10-pt-k9\v8_out\v10_c100_s2_100ep_bacon,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,pt11_free,0,v11_c100_s0_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_namiop_v11-pt-k13\v8_out\v11_c100_s0_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,pt11_free,1,v11_c100_s1_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_usoppsniper_v11-pt-k14\v8_out\v11_c100_s1_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,pt11_free,2,v11_c100_s2_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyen214_v11-pt-k15\v8_out\v11_c100_s2_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,pt11_freelab,0,v11_c100_s0_100ep_pt11_freelab,MISSING,
+c100,pt11_freelab,1,v11_c100_s1_100ep_pt11_freelab,MISSING,
+c100,pt11_freelab,2,v11_c100_s2_100ep_pt11_freelab,MISSING,
+c100,pt11_lab15,0,v11_c100_s0_100ep_pt11_lab15,MISSING,
+c100,pt11_lab15,1,v11_c100_s1_100ep_pt11_lab15,MISSING,
+c100,pt11_lab15,2,v11_c100_s2_100ep_pt11_lab15,MISSING,
+c100,pt11_nogate,0,v11_c100_s0_100ep_pt11_nogate,MISSING,
+c100,pt11_nogate,1,v11_c100_s1_100ep_pt11_nogate,MISSING,
+c100,pt11_nogate,2,v11_c100_s2_100ep_pt11_nogate,MISSING,
+c100,pt11_ns1,0,v11_c100_s0_100ep_pt11_ns1,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_namiop_v11-pt-k13\v8_out\v11_c100_s0_100ep_pt11_ns1,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,pt11_ns1,1,v11_c100_s1_100ep_pt11_ns1,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_usoppsniper_v11-pt-k14\v8_out\v11_c100_s1_100ep_pt11_ns1,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,pt11_ns1,2,v11_c100_s2_100ep_pt11_ns1,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyen214_v11-pt-k15\v8_out\v11_c100_s2_100ep_pt11_ns1,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,pt11_w03,0,v11_c100_s0_100ep_pt11_w03,MISSING,
+c100,pt11_w03,1,v11_c100_s1_100ep_pt11_w03,MISSING,
+c100,pt11_w03,2,v11_c100_s2_100ep_pt11_w03,MISSING,
+c100,pt9_w30l,0,v10_c100_s0_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_monkeydluffy314_v10-pt-k7\v8_out\v10_c100_s0_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,pt9_w30l,1,v10_c100_s1_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_mihawkdracule_v10-pt-k8\v8_out\v10_c100_s1_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+c100,pt9_w30l,2,v10_c100_s2_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_nguyeentaam2004_v10-pt-k9\v8_out\v10_c100_s2_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,bacon,0,v8f_cars_s0_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8f\runs_r8\kaggle\_dl_tonytonychopperr_v8f-nosw-k1\v8_out\v8f_cars_s0_100ep_bacon,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+cars,bacon,1,v8f_cars_s1_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8f\runs_r8\kaggle\_dl_zoroswordsman_v8f-nosw-k2\v8_out\v8f_cars_s1_100ep_bacon,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+cars,bacon,2,v8f_cars_s2_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8f\runs_r8\kaggle\_dl_usoppsniper_v8f-nosw-k3\v8_out\v8f_cars_s2_100ep_bacon,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+cars,bacon,3,v10_cars_s3_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_nguyeentaam_v10-pt-k13\v8_out\v10_cars_s3_100ep_bacon,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,bacon,4,v10_cars_s4_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_punk01_v10-pt-k14\v8_out\v10_cars_s4_100ep_bacon,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_free,0,v11_cars_s0_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyeentaam_v11-pt-k1\v8_out\v11_cars_s0_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_free,1,v11_cars_s1_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_punk01_v11-pt-k2\v8_out\v11_cars_s1_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_free,2,v11_cars_s2_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyeentaam_v11-pt-k3\v8_out\v11_cars_s2_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_free,3,v11_cars_s3_100ep_pt11_free,MISSING,
+cars,pt11_free,4,v11_cars_s4_100ep_pt11_free,MISSING,
+cars,pt11_freelab,0,v11_cars_s0_100ep_pt11_freelab,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_frankyshipwright_v11-pt-k30\v8_out\v11_cars_s0_100ep_pt11_freelab,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_freelab,1,v11_cars_s1_100ep_pt11_freelab,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_jinbehelmsman_v11-pt-k31\v8_out\v11_cars_s1_100ep_pt11_freelab,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_freelab,2,v11_cars_s2_100ep_pt11_freelab,MISSING,
+cars,pt11_freelab,3,v11_cars_s3_100ep_pt11_freelab,MISSING,
+cars,pt11_freelab,4,v11_cars_s4_100ep_pt11_freelab,MISSING,
+cars,pt11_lab15,0,v11_cars_s0_100ep_pt11_lab15,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyeentaam2004_v11-pt-k10\v8_out\v11_cars_s0_100ep_pt11_lab15,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_lab15,1,v11_cars_s1_100ep_pt11_lab15,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_tonytonychopperr_v11-pt-k11\v8_out\v11_cars_s1_100ep_pt11_lab15,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_lab15,2,v11_cars_s2_100ep_pt11_lab15,MISSING,
+cars,pt11_lab15,3,v11_cars_s3_100ep_pt11_lab15,MISSING,
+cars,pt11_lab15,4,v11_cars_s4_100ep_pt11_lab15,MISSING,
+cars,pt11_nogate,0,v11_cars_s0_100ep_pt11_nogate,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_sanjivinsmoker_v11-pt-k4\v8_out\v11_cars_s0_100ep_pt11_nogate,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_nogate,1,v11_cars_s1_100ep_pt11_nogate,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyen214_v11-pt-k5\v8_out\v11_cars_s1_100ep_pt11_nogate,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_nogate,2,v11_cars_s2_100ep_pt11_nogate,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_punk01_v11-pt-k6\v8_out\v11_cars_s2_100ep_pt11_nogate,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_nogate,3,v11_cars_s3_100ep_pt11_nogate,MISSING,
+cars,pt11_nogate,4,v11_cars_s4_100ep_pt11_nogate,MISSING,
+cars,pt11_ns1,0,v11_cars_s0_100ep_pt11_ns1,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_robinico_v11-pt-k7\v8_out\v11_cars_s0_100ep_pt11_ns1,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_ns1,1,v11_cars_s1_100ep_pt11_ns1,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_zoroswordsman_v11-pt-k8\v8_out\v11_cars_s1_100ep_pt11_ns1,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_ns1,2,v11_cars_s2_100ep_pt11_ns1,MISSING,
+cars,pt11_ns1,3,v11_cars_s3_100ep_pt11_ns1,MISSING,
+cars,pt11_ns1,4,v11_cars_s4_100ep_pt11_ns1,MISSING,
+cars,pt11_w03,0,v11_cars_s0_100ep_pt11_w03,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_monkeydluffy314_v11-pt-k33\v8_out\v11_cars_s0_100ep_pt11_w03,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_w03,1,v11_cars_s1_100ep_pt11_w03,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_mihawkdracule_v11-pt-k34\v8_out\v11_cars_s1_100ep_pt11_w03,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt11_w03,2,v11_cars_s2_100ep_pt11_w03,MISSING,
+cars,pt11_w03,3,v11_cars_s3_100ep_pt11_w03,MISSING,
+cars,pt11_w03,4,v11_cars_s4_100ep_pt11_w03,MISSING,
+cars,pt9_w30l,0,v9_cars_s0_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v9\runs_r9\kaggle\_dl_usoppsniper_v9-pt-k5\v8_out\v9_cars_s0_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt9_w30l,1,v9_cars_s1_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v9\runs_r9\kaggle\_dl_frankyshipwright_v9-pt-k11\v8_out\v9_cars_s1_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt9_w30l,2,v9_cars_s2_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v9\runs_r9\kaggle\_dl_jinbehelmsman_v9-pt-k12\v8_out\v9_cars_s2_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt9_w30l,3,v10_cars_s3_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_frankyshipwright_v10-pt-k15\v8_out\v10_cars_s3_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,pt9_w30l,4,v10_cars_s4_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_jinbehelmsman_v10-pt-k16\v8_out\v10_cars_s4_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,simgcd,0,v11_cars_s0_100ep_simgcd,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyenpham214_v11-pt-k16\v8_out\v11_cars_s0_100ep_simgcd,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,simgcd,1,v11_cars_s1_100ep_simgcd,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_kaaydee2004_v11-pt-k17\v8_out\v11_cars_s1_100ep_simgcd,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,simgcd,2,v11_cars_s2_100ep_simgcd,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_monkeydluffy314_v11-pt-k18\v8_out\v11_cars_s2_100ep_simgcd,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,simgcd_pt,0,v11_cars_s0_100ep_simgcd_pt,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyenpham214_v11-pt-k16\v8_out\v11_cars_s0_100ep_simgcd_pt,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,simgcd_pt,1,v11_cars_s1_100ep_simgcd_pt,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_kaaydee2004_v11-pt-k17\v8_out\v11_cars_s1_100ep_simgcd_pt,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cars,simgcd_pt,2,v11_cars_s2_100ep_simgcd_pt,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_monkeydluffy314_v11-pt-k18\v8_out\v11_cars_s2_100ep_simgcd_pt,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,bacon,0,v8f_cub_s0_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8f\runs_r8\kaggle\_dl_tonytonychopperr_v8f-nosw-k1\v8_out\v8f_cub_s0_100ep_bacon,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+cub,bacon,1,v8f_cub_s1_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8f\runs_r8\kaggle\_dl_zoroswordsman_v8f-nosw-k2\v8_out\v8f_cub_s1_100ep_bacon,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+cub,bacon,2,v8f_cub_s2_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v8f\runs_r8\kaggle\_dl_usoppsniper_v8f-nosw-k3\v8_out\v8f_cub_s2_100ep_bacon,torch=? torchvision=? numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=?
+cub,bacon,3,v10_cub_s3_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_nguyeentaam_v10-pt-k13\v8_out\v10_cub_s3_100ep_bacon,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,bacon,4,v10_cub_s4_100ep_bacon,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_punk01_v10-pt-k14\v8_out\v10_cub_s4_100ep_bacon,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_free,0,v11_cub_s0_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyeentaam_v11-pt-k1\v8_out\v11_cub_s0_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_free,1,v11_cub_s1_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_punk01_v11-pt-k2\v8_out\v11_cub_s1_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_free,2,v11_cub_s2_100ep_pt11_free,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyeentaam_v11-pt-k3\v8_out\v11_cub_s2_100ep_pt11_free,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_free,3,v11_cub_s3_100ep_pt11_free,MISSING,
+cub,pt11_free,4,v11_cub_s4_100ep_pt11_free,MISSING,
+cub,pt11_freelab,0,v11_cub_s0_100ep_pt11_freelab,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_frankyshipwright_v11-pt-k30\v8_out\v11_cub_s0_100ep_pt11_freelab,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_freelab,1,v11_cub_s1_100ep_pt11_freelab,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_jinbehelmsman_v11-pt-k31\v8_out\v11_cub_s1_100ep_pt11_freelab,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_freelab,2,v11_cub_s2_100ep_pt11_freelab,MISSING,
+cub,pt11_freelab,3,v11_cub_s3_100ep_pt11_freelab,MISSING,
+cub,pt11_freelab,4,v11_cub_s4_100ep_pt11_freelab,MISSING,
+cub,pt11_lab15,0,v11_cub_s0_100ep_pt11_lab15,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyeentaam2004_v11-pt-k10\v8_out\v11_cub_s0_100ep_pt11_lab15,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_lab15,1,v11_cub_s1_100ep_pt11_lab15,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_tonytonychopperr_v11-pt-k11\v8_out\v11_cub_s1_100ep_pt11_lab15,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_lab15,2,v11_cub_s2_100ep_pt11_lab15,MISSING,
+cub,pt11_lab15,3,v11_cub_s3_100ep_pt11_lab15,MISSING,
+cub,pt11_lab15,4,v11_cub_s4_100ep_pt11_lab15,MISSING,
+cub,pt11_nogate,0,v11_cub_s0_100ep_pt11_nogate,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_sanjivinsmoker_v11-pt-k4\v8_out\v11_cub_s0_100ep_pt11_nogate,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_nogate,1,v11_cub_s1_100ep_pt11_nogate,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyen214_v11-pt-k5\v8_out\v11_cub_s1_100ep_pt11_nogate,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_nogate,2,v11_cub_s2_100ep_pt11_nogate,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_punk01_v11-pt-k6\v8_out\v11_cub_s2_100ep_pt11_nogate,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_nogate,3,v11_cub_s3_100ep_pt11_nogate,MISSING,
+cub,pt11_nogate,4,v11_cub_s4_100ep_pt11_nogate,MISSING,
+cub,pt11_ns1,0,v11_cub_s0_100ep_pt11_ns1,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_robinico_v11-pt-k7\v8_out\v11_cub_s0_100ep_pt11_ns1,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_ns1,1,v11_cub_s1_100ep_pt11_ns1,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_zoroswordsman_v11-pt-k8\v8_out\v11_cub_s1_100ep_pt11_ns1,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_ns1,2,v11_cub_s2_100ep_pt11_ns1,MISSING,
+cub,pt11_ns1,3,v11_cub_s3_100ep_pt11_ns1,MISSING,
+cub,pt11_ns1,4,v11_cub_s4_100ep_pt11_ns1,MISSING,
+cub,pt11_w03,0,v11_cub_s0_100ep_pt11_w03,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_monkeydluffy314_v11-pt-k33\v8_out\v11_cub_s0_100ep_pt11_w03,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_w03,1,v11_cub_s1_100ep_pt11_w03,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_mihawkdracule_v11-pt-k34\v8_out\v11_cub_s1_100ep_pt11_w03,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt11_w03,2,v11_cub_s2_100ep_pt11_w03,MISSING,
+cub,pt11_w03,3,v11_cub_s3_100ep_pt11_w03,MISSING,
+cub,pt11_w03,4,v11_cub_s4_100ep_pt11_w03,MISSING,
+cub,pt9_w30l,0,v9_cub_s0_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v9\runs_r9\kaggle\_dl_usoppsniper_v9-pt-k5\v8_out\v9_cub_s0_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt9_w30l,1,v9_cub_s1_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v9\runs_r9\kaggle\_dl_frankyshipwright_v9-pt-k11\v8_out\v9_cub_s1_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt9_w30l,2,v9_cub_s2_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v9\runs_r9\kaggle\_dl_jinbehelmsman_v9-pt-k12\v8_out\v9_cub_s2_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt9_w30l,3,v10_cub_s3_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_frankyshipwright_v10-pt-k15\v8_out\v10_cub_s3_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,pt9_w30l,4,v10_cub_s4_100ep_pt9_w30l,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v10\runs_r10\kaggle\_dl_jinbehelmsman_v10-pt-k16\v8_out\v10_cub_s4_100ep_pt9_w30l,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,simgcd,0,v11_cub_s0_100ep_simgcd,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyenpham214_v11-pt-k16\v8_out\v11_cub_s0_100ep_simgcd,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,simgcd,1,v11_cub_s1_100ep_simgcd,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_kaaydee2004_v11-pt-k17\v8_out\v11_cub_s1_100ep_simgcd,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,simgcd,2,v11_cub_s2_100ep_simgcd,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_monkeydluffy314_v11-pt-k18\v8_out\v11_cub_s2_100ep_simgcd,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,simgcd_pt,0,v11_cub_s0_100ep_simgcd_pt,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_nguyenpham214_v11-pt-k16\v8_out\v11_cub_s0_100ep_simgcd_pt,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,simgcd_pt,1,v11_cub_s1_100ep_simgcd_pt,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_kaaydee2004_v11-pt-k17\v8_out\v11_cub_s1_100ep_simgcd_pt,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4
+cub,simgcd_pt,2,v11_cub_s2_100ep_simgcd_pt,D:\gcd-hosts\Ke_hoach_y_tuong_1_2\v11\runs_r11\kaggle\_dl_monkeydluffy314_v11-pt-k18\v8_out\v11_cub_s2_100ep_simgcd_pt,torch=2.11.0+cu130 torchvision=0.26.0+cu130 numpy=2.1.3 scipy=1.16.3 sklearn=1.6.1 gpu=Tesla T4

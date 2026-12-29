@@ -1,0 +1,54 @@
+{
+  "generated_at": "2026-12-29 23:34:49",
+  "assertions": [
+    {
+      "id": "A01",
+      "name": "Unique train_run_ids",
+      "pass": true,
+      "count": 554
+    },
+    {
+      "id": "A02",
+      "name": "Unique log_ids",
+      "pass": true,
+      "count": 925
+    },
+    {
+      "id": "A03",
+      "name": "All 120 MNG main runs have feature SHA256",
+      "pass": true,
+      "count": 120
+    },
+    {
+      "id": "A04",
+      "name": "AST leakage check: mng_groups() has no y_du/y_test arg",
+      "pass": true,
+      "detail": "args=['xl', 'yl', 'x', 'num_known', 'num_classes', 'micro', 'balanced', 'size_check', 'device']"
+    },
+    {
+      "id": "A05",
+      "name": "No PLDA/SW-GCD imports in mng_group.py",
+      "pass": true,
+      "detail": "mng_group.py imports only heapq, numpy, torch, scipy.sparse (0 imports of plda/sowf/swgcd)."
+    },
+    {
+      "id": "A06",
+      "name": "No fake VERIFIED labels without immutable historical git SHA",
+      "pass": true,
+      "verified_count": 0
+    },
+    {
+      "id": "A07",
+      "name": "All controlled comparisons match exact MNG - best_old",
+      "pass": true,
+      "count": 88
+    },
+    {
+      "id": "A08",
+      "name": "Result cell trace populated from all_scores.csv",
+      "pass": true,
+      "count": 506
+    }
+  ],
+  "all_passed": true
+}

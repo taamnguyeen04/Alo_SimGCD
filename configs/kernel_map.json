@@ -1,0 +1,65 @@
+{
+  "modal_c3": [
+    {
+      "profile": "wsoneplh27",
+      "credit_before": 28.00,
+      "budget": 26.5,
+      "role": "Herbarium 200ep SimGCD",
+      "drill": "DRILL PASS (164.4s/ep < 220s)",
+      "runs": ["v14_herb_s0_200ep_simgcd"],
+      "app_id": "ap-9achWRh68bwVACojemwEur"
+    },
+    {
+      "profile": "wsthreeplh10",
+      "credit_before": 25.37,
+      "budget": 24.0,
+      "role": "Herbarium 200ep BaCon",
+      "drill": "DRILL PASS (161.3-163.3s/ep < 220s)",
+      "runs": ["v14_herb_s0_200ep_bacon"],
+      "app_id": "ap-YITMtS0PMzVN2bcl0aHoJz"
+    },
+    {
+      "profile": "wsfourplh10",
+      "credit_before": 24.85,
+      "budget": 23.8,
+      "role": "IN100 seed 2 (4 runs)",
+      "drill": "DRILL PASS",
+      "runs": ["v14_in100_s2_100ep_pt14e", "v14_in100_s2_100ep_pt14er", "v14_in100_s2_100ep_slow", "v14_in100_s2_100ep_pt14ers"],
+      "app_id": "ap-4guelhaKT1RqVi0dehRZSy"
+    },
+    {
+      "profile": "hieuphanle04-four",
+      "credit_before": 24.37,
+      "budget": 23.3,
+      "role": "CIFAR-100 IR100 seed 2 (4 runs)",
+      "drill": "DRILL PASS (59.9-62.5s/ep)",
+      "runs": ["v14_c100ir100_s2_100ep_pt14e", "v14_c100ir100_s2_100ep_pt14er", "v14_c100ir100_s2_100ep_slow", "v14_c100ir100_s2_100ep_pt14ers"],
+      "app_id": "ap-UxsyM1zcM7bI32dYVC58Na"
+    }
+  ],
+  "kernels": [
+    {"step": "v14", "k": "0",  "acc": "tam24", "user": "nguyenpham214",    "ref": "nguyenpham214/v14-pt-k0",    "status": "COMPLETE_PASS"},
+    {"step": "v12", "k": "0",  "acc": "tam07", "user": "monkeydluffy314",  "ref": "monkeydluffy314/v12-pt-k0",  "status": "COMPLETE_PASS"},
+    {"step": "v14", "k": "1",  "acc": "tam17", "user": "mihawkdracule",    "ref": "mihawkdracule/v14-pt-k1",    "status": "PUSHED"},
+    {"step": "v14", "k": "2",  "acc": "tam07", "user": "monkeydluffy314",  "ref": "monkeydluffy314/v14-pt-k2",  "status": "PUSHED"},
+    {"step": "v14", "k": "3",  "acc": "tam07", "user": "monkeydluffy314",  "ref": "monkeydluffy314/v14-pt-k3",  "status": "PUSHED"},
+    {"step": "v14", "k": "4",  "acc": "tam08", "user": "zoroswordsman",    "ref": "zoroswordsman/v14-pt-k4",    "status": "PUSHED"},
+    {"step": "v14", "k": "5",  "acc": "tam20", "user": "punk01",           "ref": "punk01/v14-pt-k5",           "status": "PUSHED"},
+    {"step": "v14", "k": "6",  "acc": "tam11", "user": "sanjivinsmoker",   "ref": "sanjivinsmoker/v14-pt-k6",   "status": "PUSHED"},
+    {"step": "v14", "k": "7",  "acc": "tam09", "user": "namiop",           "ref": "namiop/v14-pt-k7",           "status": "PUSHED"},
+    {"step": "v14", "k": "8",  "acc": "tam10", "user": "usoppsniper",      "ref": "usoppsniper/v14-pt-k8",      "status": "PUSHED"},
+    {"step": "v14", "k": "9",  "acc": "tam11", "user": "sanjivinsmoker",   "ref": "sanjivinsmoker/v14-pt-k9",   "status": "PUSHED"},
+    {"step": "v14", "k": "10", "acc": "tam23", "user": "nguyen214",        "ref": "nguyen214/v14-pt-k10",       "status": "PUSHED"},
+    {"step": "v14", "k": "11", "acc": "tam22", "user": "kaaydee2004",      "ref": "kaaydee2004/v14-pt-k11",     "status": "PUSHED"},
+    {"step": "v14", "k": "12", "acc": "tam12", "user": "tonytonychopperr", "ref": "tonytonychopperr/v14-pt-k12","status": "PUSHED"},
+    {"step": "v14", "k": "13", "acc": "tam13", "user": "robinico",         "ref": "robinico/v14-pt-k13",        "status": "PUSHED"},
+    {"step": "v14", "k": "14", "acc": "tam19", "user": "nguyeentaam",      "ref": "nguyeentaam/v14-pt-k14",     "status": "PUSHED"},
+    {"step": "v14", "k": "15", "acc": "tam24", "user": "nguyenpham214",    "ref": "nguyenpham214/v14-pt-k15",   "status": "PUSHED"},
+    {"step": "v14", "k": "16", "acc": "tam20", "user": "punk01",           "ref": "punk01/v14-pt-k16",          "status": "PUSHED"},
+    {"step": "v14", "k": "17", "acc": "tam14", "user": "frankyshipwright", "ref": "frankyshipwright/v14-pt-k17","status": "PUSHED"},
+    {"step": "v14", "k": "18", "acc": "tam16", "user": "jinbehelmsman",    "ref": "jinbehelmsman/v14-pt-k18",   "status": "PUSHED"},
+    {"step": "v14", "k": "19", "acc": "tam17", "user": "mihawkdracule",    "ref": "mihawkdracule/v14-pt-k19",   "status": "PUSHED"},
+    {"step": "v14", "k": "20", "acc": "tam19", "user": "nguyeentaam",      "ref": "nguyeentaam/v14-pt-k20",     "status": "PUSHED"},
+    {"step": "v14", "k": "21", "acc": "tam18", "user": "nguyeentaam2004",  "ref": "nguyeentaam2004/v14-pt-k21", "status": "PUSHED"}
+  ]
+}
