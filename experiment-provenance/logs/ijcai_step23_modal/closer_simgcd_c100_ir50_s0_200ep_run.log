@@ -1,0 +1,40 @@
+[START] closer_simgcd_c100_ir50_s0_200ep | cifar100 imb=50 (C=100, K=80) | D_L_tr=4418 D_L_val=0 D_U=6931 Test=10000 | seed=0 ep=200 | srd=2.0(dual_pow,a=0.35,R=10,tau=0.15/0.1,adapt=False,val=0.0) | milestones=[30, 60, 100, 200]
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+[backbone] dinov2_vitb14 offline: repo=/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main weights=/bacon-storage/torch-cache/hub/checkpoints/dinov2_vitb14_pretrain.pth
+/usr/local/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[CloSeR] Training Stage-1 Closed-Set Teacher on D_L (4418 imgs, K=80, ep=20)...
+  [CloSeR Stage-1 Teacher] ep 01/20 | loss=0.511 | D_L acc=86.1%
+  [CloSeR Stage-1 Teacher] ep 20/20 | loss=0.001 | D_L acc=100.0%
+  ep 001/200 | loss=6.944 (cls=1.301 clu=2.162 srd=0.703) | 60.1s | peakVRAM=4373MB
+  ep 005/200 | loss=4.756 (cls=0.437 clu=1.283 srd=0.178) | 58.4s | peakVRAM=4373MB
+  ep 010/200 | loss=4.514 (cls=0.353 clu=1.182 srd=0.120) | 58.5s | peakVRAM=4373MB
+  ep 020/200 | loss=4.371 (cls=0.291 clu=1.063 srd=0.099) | 58.6s | peakVRAM=4373MB
+  ep 030/200 | loss=4.286 (cls=0.233 clu=0.977 srd=0.097) | 58.8s | peakVRAM=4373MB
+  [MILESTONE ep=030] HEAD=66.73 | TE RAW+KM=74.07±0.4(uF=46.4) PLDA+CW=75.81±0.4 Hyb50+CW=75.87 | Orc=81.4 10NN=83.5 | DU P+CW=70.8/75.6 H50+CW=72.0/77.2
+  ep 040/200 | loss=4.257 (cls=0.210 clu=0.954 srd=0.095) | 58.3s | peakVRAM=4373MB
+  ep 050/200 | loss=4.222 (cls=0.189 clu=0.924 srd=0.094) | 58.7s | peakVRAM=4373MB
+  ep 060/200 | loss=4.217 (cls=0.182 clu=0.911 srd=0.091) | 58.7s | peakVRAM=4373MB
+  [MILESTONE ep=060] HEAD=65.09 | TE RAW+KM=74.13±1.6(uF=53.9) PLDA+CW=76.20±0.7 Hyb50+CW=76.94 | Orc=81.4 10NN=83.4 | DU P+CW=72.6/77.6 H50+CW=73.6/79.0
+  ep 070/200 | loss=4.204 (cls=0.180 clu=0.897 srd=0.089) | 58.7s | peakVRAM=4373MB
+  ep 080/200 | loss=4.181 (cls=0.169 clu=0.882 srd=0.088) | 58.5s | peakVRAM=4373MB
+  ep 090/200 | loss=4.176 (cls=0.167 clu=0.878 srd=0.087) | 58.6s | peakVRAM=4373MB
+  ep 100/200 | loss=4.177 (cls=0.166 clu=0.872 srd=0.086) | 58.5s | peakVRAM=4373MB
+  [MILESTONE ep=100] HEAD=64.92 | TE RAW+KM=73.11±1.1(uF=44.9) PLDA+CW=77.12±0.2 Hyb50+CW=76.97 | Orc=81.3 10NN=83.4 | DU P+CW=73.9/78.6 H50+CW=73.8/81.4
+  ep 110/200 | loss=4.171 (cls=0.162 clu=0.868 srd=0.085) | 58.7s | peakVRAM=4373MB
+  ep 120/200 | loss=4.161 (cls=0.160 clu=0.869 srd=0.083) | 58.7s | peakVRAM=4373MB
+  ep 130/200 | loss=4.148 (cls=0.163 clu=0.848 srd=0.082) | 58.7s | peakVRAM=4373MB
+  ep 140/200 | loss=4.151 (cls=0.158 clu=0.854 srd=0.082) | 58.0s | peakVRAM=4373MB
+  ep 150/200 | loss=4.134 (cls=0.159 clu=0.839 srd=0.082) | 58.1s | peakVRAM=4373MB
+  ep 160/200 | loss=4.139 (cls=0.156 clu=0.850 srd=0.081) | 57.9s | peakVRAM=4373MB
+  ep 170/200 | loss=4.123 (cls=0.157 clu=0.834 srd=0.080) | 58.0s | peakVRAM=4373MB
+  ep 180/200 | loss=4.111 (cls=0.155 clu=0.830 srd=0.080) | 57.9s | peakVRAM=4373MB
+  ep 190/200 | loss=4.130 (cls=0.158 clu=0.839 srd=0.079) | 57.9s | peakVRAM=4373MB
+  ep 200/200 | loss=4.133 (cls=0.160 clu=0.837 srd=0.080) | 58.2s | peakVRAM=4373MB
+  [MILESTONE ep=200] HEAD=63.74 | TE RAW+KM=74.15±0.4(uF=54.0) PLDA+CW=77.16±0.8 Hyb50+CW=76.44 | Orc=81.2 10NN=83.3 | DU P+CW=72.2/78.3 H50+CW=72.6/80.7
+[DONE] closer_simgcd_c100_ir50_s0_200ep saved to /bacon-storage/outputs/ijcai_step23/closer_simgcd_c100_ir50_s0_200ep in 11946.0s

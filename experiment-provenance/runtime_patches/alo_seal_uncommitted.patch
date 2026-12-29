@@ -1,0 +1,89 @@
+diff --git a/modal_train_seal.py b/modal_train_seal.py
+index 6188eab..2e039d5 100644
+--- a/modal_train_seal.py
++++ b/modal_train_seal.py
+@@ -135,6 +135,8 @@ def _build_train_cmd(job: Dict) -> List[str]:
+         cmd.append("--auto_match_tau")
+     if job.get("overwrite", False):
+         cmd.append("--overwrite")
++    if job.get("resume"):
++        cmd += ["--resume", str(job["resume"])]
+     for extra in job.get("extra_args", []) or []:
+         cmd.append(str(extra))
+     return cmd
+@@ -188,13 +190,16 @@ def prep_cache_remote() -> str:
+     volumes={STORAGE_DIR: storage_volume},
+     cpu=4.0,
+     memory=16384,
+-    timeout=6 * 3600,
++    timeout=12 * 3600,
+ )
+ def run_job(job: Dict) -> str:
+     """Execute one SEAL + PLDA/CW/SW-GCD training run and auto-compute full MMF table."""
+     storage_volume.reload()
+     out_root = str(job.get("out_root", OUT_ROOT))
+     os.makedirs(out_root, exist_ok=True)
++    last_pt = Path(out_root) / str(job["run_name"]) / "last.pt"
++    if last_pt.is_file() and not job.get("overwrite", False) and not job.get("resume"):
++        job = {**job, "resume": str(last_pt)}
+     env = _base_env()
+     cmd = _build_train_cmd(job)
+ 
+diff --git a/sowf_a6000/swgt_losses.py b/sowf_a6000/swgt_losses.py
+index be4442c..5ab6ef1 100644
+--- a/sowf_a6000/swgt_losses.py
++++ b/sowf_a6000/swgt_losses.py
+@@ -137,8 +137,8 @@ def spectral_relational_distill_loss(
+                 sim_t = (1.0 - anchor_alpha) * sim_t + anchor_alpha * (t0_a @ t0_b.T)
+             sim_t = sim_t / tau_teacher
+ 
+-        sim_s = sim_s.masked_fill(eye_mask, -1e9)
+-        sim_t = sim_t.masked_fill(eye_mask, -1e9)
++        sim_s = sim_s.float().masked_fill(eye_mask, -1e9)
++        sim_t = sim_t.float().masked_fill(eye_mask, -1e9)
+         p_t = F.softmax(sim_t, dim=-1)
+         log_p_s = F.log_softmax(sim_s, dim=-1)
+         total_loss = total_loss + F.kl_div(log_p_s, p_t, reduction="batchmean")
+diff --git a/sowf_a6000/train_seal_sowf.py b/sowf_a6000/train_seal_sowf.py
+index e5ae811..b8d5981 100644
+--- a/sowf_a6000/train_seal_sowf.py
++++ b/sowf_a6000/train_seal_sowf.py
+@@ -506,6 +506,7 @@ def build_parser() -> argparse.ArgumentParser:
+     p.add_argument("--out_root", type=str, required=True)
+     p.add_argument("--save_ckpt", action="store_true", default=True, help="Save last.pt, best_du.pt, and best_test.pt")
+     p.add_argument("--no_save_ckpt", action="store_true", default=False, help="Disable saving .pt checkpoints")
++    p.add_argument("--resume", type=str, default="", help="Optional path to last.pt to resume training")
+     p.add_argument("--overwrite", action="store_true", default=False)
+     return p
+ 
+@@ -707,8 +708,28 @@ def main() -> None:
+     best_test_score, best_test_epoch = -1.0, -1
+ 
+     xl = yl = xu = lu = yu = xt = lt = yt = None
+-
+-    for epoch in range(args.epochs):
++    start_epoch = 0
++    if args.resume and Path(args.resume).is_file():
++        ck = torch.load(args.resume, map_location=DEVICE, weights_only=False)
++        model.load_state_dict(ck["model"])
++        if ck.get("M_sf") is not None:
++            M_sf = ck["M_sf"].to(DEVICE)
++        if ck.get("M_fo") is not None:
++            M_fo = ck["M_fo"].to(DEVICE)
++        if use_srd and sowf_buf is not None and ck.get("sowf_buf") is not None:
++            sowf_buf.load_state_dict(ck["sowf_buf"])
++            ref_blocks, ref_norm = clone_tail_blocks(model.backbone, args.grad_from_block)
++        if ck.get("optimizer") is not None:
++            optimizer.load_state_dict(ck["optimizer"])
++        if ck.get("scheduler") is not None:
++            scheduler.load_state_dict(ck["scheduler"])
++        start_epoch = int(ck["epoch"])
++        if curve_path.is_file():
++            with open(curve_path, "r", encoding="utf-8") as f:
++                curve_rows = list(csv.DictReader(f))
++        print(f"[RESUME] Loaded {args.resume} at epoch {start_epoch}/{args.epochs} (kept {len(curve_rows)} curve rows)", flush=True)
++
++    for epoch in range(start_epoch, args.epochs):
+         ep1 = epoch + 1
+         if use_srd and args.sowf_refresh > 0 and epoch > 0 and (epoch % args.sowf_refresh == 0):
+             ref_blocks, ref_norm = clone_tail_blocks(model.backbone, args.grad_from_block)

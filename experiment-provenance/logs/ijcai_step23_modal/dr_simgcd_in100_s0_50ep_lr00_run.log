@@ -1,0 +1,24 @@
+[START] dr_simgcd_in100_s0_50ep_lr00 | imagenet_100 imb=None (C=100, K=50) | D_L_tr=3166 D_L_val=0 D_U=9039 Test=5000 | seed=0 ep=50 | srd=0.0(dual_pow,a=0.35,R=10,tau=0.15/0.1,adapt=False,val=0.0) | milestones=[10, 20, 30, 40, 50]
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+[backbone] dinov2_vitb14 offline: repo=/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main weights=/bacon-storage/torch-cache/hub/checkpoints/dinov2_vitb14_pretrain.pth
+/usr/local/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[SIMGCD LP-FT] ON (warmup=0 ep, bb_lr_scale=0.0)
+  ep 001/050 | loss=5.758 (cls=0.950 clu=2.716 srd=0.000) | 63.2s | peakVRAM=3380MB
+  ep 005/050 | loss=4.678 (cls=0.585 clu=1.519 srd=0.000) | 60.5s | peakVRAM=3380MB
+  ep 010/050 | loss=4.541 (cls=0.569 clu=1.317 srd=0.000) | 60.6s | peakVRAM=3380MB
+  [MILESTONE ep=010] HEAD=69.78 | TE RAW+KM=84.22±1.6(uF=81.1) PLDA+CW=89.13±0.5 Hyb50+CW=88.89 | Orc=93.5 10NN=92.8 | DU P+CW=77.2/82.7 H50+CW=80.2/84.0
+  ep 020/050 | loss=4.471 (cls=0.579 clu=1.196 srd=0.000) | 60.4s | peakVRAM=3380MB
+  [MILESTONE ep=020] HEAD=71.60 | TE RAW+KM=84.22±1.6(uF=81.1) PLDA+CW=89.13±0.5 Hyb50+CW=88.89 | Orc=93.5 10NN=92.8 | DU P+CW=77.2/82.7 H50+CW=80.2/84.0
+  ep 030/050 | loss=4.435 (cls=0.577 clu=1.165 srd=0.000) | 60.7s | peakVRAM=3380MB
+  [MILESTONE ep=030] HEAD=71.68 | TE RAW+KM=84.22±1.6(uF=81.1) PLDA+CW=89.13±0.5 Hyb50+CW=88.89 | Orc=93.5 10NN=92.8 | DU P+CW=77.2/82.7 H50+CW=80.2/84.0
+  ep 040/050 | loss=4.403 (cls=0.570 clu=1.145 srd=0.000) | 59.9s | peakVRAM=3380MB
+  [MILESTONE ep=040] HEAD=71.58 | TE RAW+KM=84.22±1.6(uF=81.1) PLDA+CW=89.13±0.5 Hyb50+CW=88.89 | Orc=93.5 10NN=92.8 | DU P+CW=77.2/82.7 H50+CW=80.2/84.0
+  ep 050/050 | loss=4.409 (cls=0.574 clu=1.147 srd=0.000) | 60.4s | peakVRAM=3380MB
+  [MILESTONE ep=050] HEAD=71.62 | TE RAW+KM=84.22±1.6(uF=81.1) PLDA+CW=89.13±0.5 Hyb50+CW=88.89 | Orc=93.5 10NN=92.8 | DU P+CW=77.2/82.7 H50+CW=80.2/84.0
+[DONE] dr_simgcd_in100_s0_50ep_lr00 saved to /bacon-storage/outputs/ijcai_step23/dr_simgcd_in100_s0_50ep_lr00 in 3308.1s

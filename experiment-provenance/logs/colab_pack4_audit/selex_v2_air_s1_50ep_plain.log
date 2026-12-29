@@ -1,0 +1,22 @@
+[SPLIT] Aircraft LT split_dir=data_uq_idxs_bacon/aircraft_ssb_k50_imb10
+[START SELEX] selex_v2_air_s1_50ep_plain | aircraft imb=10 (C=100, K=50) | D_L=645 D_U=1948 Test=3333 | seed=1 ep=50 | official=True(dist=euclidean,gfb=9,T=0.5,sm=0.75,wd=0.0001,p_int=1,pdim=65536) | srd=0.0(wiener,a=1.0,R=0,tau=0.15/0.1,adapt=False) | milestones=[25, 50]
+Using cache found in /root/.cache/torch/hub/facebookresearch_dinov2_main
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+/usr/local/lib/python3.13/dist-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+  ep 001/050 | loss=4.453 (con=5.397 sup=5.400 srd=0.000) | 43.6s | peakVRAM=7720MB
+  ep 005/050 | loss=4.071 (con=5.297 sup=3.586 srd=0.000) | 73.0s | peakVRAM=7720MB
+  ep 010/050 | loss=3.946 (con=5.244 sup=3.072 srd=0.000) | 73.1s | peakVRAM=7720MB
+  ep 020/050 | loss=3.927 (con=5.176 sup=3.218 srd=0.000) | 72.9s | peakVRAM=7722MB
+  ep 025/050 | loss=3.976 (con=5.161 sup=3.552 srd=0.000) | 73.7s | peakVRAM=7722MB
+  [MILESTONE ep=025] TE RAW+KM=50.15(uF=43.6) RAW+CW=48.13 PLDA+CW=50.71 H50+CW=50.38 | Orc=63.4 10NN=62.4 | DU R_CW=44.9 P_CW=47.1
+  ep 030/050 | loss=3.947 (con=5.153 sup=3.413 srd=0.000) | 73.4s | peakVRAM=7722MB
+  ep 040/050 | loss=3.982 (con=5.147 sup=3.638 srd=0.000) | 73.9s | peakVRAM=7722MB
+  ep 050/050 | loss=4.012 (con=5.142 sup=3.825 srd=0.000) | 72.9s | peakVRAM=7722MB
+  [MILESTONE ep=050] TE RAW+KM=50.72(uF=42.5) RAW+CW=49.14 PLDA+CW=49.45 H50+CW=49.02 | Orc=64.3 10NN=63.8 | DU R_CW=46.6 P_CW=44.8
+[DONE] selex_v2_air_s1_50ep_plain saved to /content/sowf_out/selex_v2_air_s1_50ep_plain in 3774.8s

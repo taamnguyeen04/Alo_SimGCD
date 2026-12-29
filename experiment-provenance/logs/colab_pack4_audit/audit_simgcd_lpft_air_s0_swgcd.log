@@ -1,0 +1,59 @@
+[SPLIT] Aircraft LT split_dir=data_uq_idxs_bacon/aircraft_ssb_k50_imb10
+[START] audit_simgcd_lpft_air_s0_swgcd | aircraft imb=10 (C=100, K=50) | D_L_tr=645 D_L_val=0 D_U=1948 Test=3333 | seed=0 ep=200 | srd=2.0(dual_pow,a=0.35,R=10,tau=0.15/0.1,adapt=False,val=0.0) | milestones=[30, 60, 100, 200]
+Using cache found in /root/.cache/torch/hub/facebookresearch_dinov2_main
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+/usr/local/lib/python3.13/dist-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[SIMGCD LP-FT] ON (warmup=5 ep, bb_lr_scale=0.2)
+[SOWF ep0] mode=dual_pow val_cov=False rho_w=0.027 eff_w=2.000 eff_tau_t=0.100
+  ep 001/200 | loss=8.959 (cls=3.012 clu=3.669 srd=0.662) | 49.8s | peakVRAM=4516MB
+  ep 005/200 | loss=7.457 (cls=1.841 clu=2.626 srd=0.646) | 47.9s | peakVRAM=4516MB
+  ep 010/200 | loss=5.566 (cls=0.802 clu=1.901 srd=0.231) | 50.9s | peakVRAM=4570MB
+[SOWF refresh ep10] mode=dual_pow val_cov=False rho_w=0.135
+  ep 020/200 | loss=4.572 (cls=0.345 clu=1.256 srd=0.104) | 49.1s | peakVRAM=4570MB
+[SOWF refresh ep20] mode=dual_pow val_cov=False rho_w=0.222
+  ep 030/200 | loss=4.372 (cls=0.257 clu=1.053 srd=0.092) | 46.1s | peakVRAM=4570MB
+  [MILESTONE ep=030] HEAD=46.25 | TE RAW+KM=48.98±0.4(uF=37.5) PLDA+CW=53.43±0.5 Hyb50+CW=53.31 | Orc=70.0 10NN=65.8 | DU P+CW=47.4/56.5 H50+CW=46.6/55.5
+[SOWF refresh ep30] mode=dual_pow val_cov=False rho_w=0.235
+  ep 040/200 | loss=4.325 (cls=0.229 clu=1.007 srd=0.091) | 49.1s | peakVRAM=4570MB
+[SOWF refresh ep40] mode=dual_pow val_cov=False rho_w=0.255
+  ep 050/200 | loss=4.297 (cls=0.222 clu=0.979 srd=0.085) | 50.4s | peakVRAM=4570MB
+[SOWF refresh ep50] mode=dual_pow val_cov=False rho_w=0.280
+  ep 060/200 | loss=4.250 (cls=0.193 clu=0.940 srd=0.082) | 52.8s | peakVRAM=4570MB
+  [MILESTONE ep=060] HEAD=46.09 | TE RAW+KM=49.46±1.2(uF=36.3) PLDA+CW=54.00±1.1 Hyb50+CW=51.66 | Orc=71.3 10NN=66.6 | DU P+CW=47.5/56.2 H50+CW=46.7/54.1
+[SOWF refresh ep60] mode=dual_pow val_cov=False rho_w=0.289
+  ep 070/200 | loss=4.232 (cls=0.186 clu=0.931 srd=0.082) | 47.9s | peakVRAM=4570MB
+[SOWF refresh ep70] mode=dual_pow val_cov=False rho_w=0.283
+  ep 080/200 | loss=4.247 (cls=0.193 clu=0.926 srd=0.079) | 49.9s | peakVRAM=4570MB
+[SOWF refresh ep80] mode=dual_pow val_cov=False rho_w=0.312
+  ep 090/200 | loss=4.208 (cls=0.183 clu=0.920 srd=0.075) | 51.0s | peakVRAM=4570MB
+[SOWF refresh ep90] mode=dual_pow val_cov=False rho_w=0.315
+  ep 100/200 | loss=4.212 (cls=0.180 clu=0.915 srd=0.071) | 51.8s | peakVRAM=4570MB
+  [MILESTONE ep=100] HEAD=45.80 | TE RAW+KM=51.83±0.5(uF=45.1) PLDA+CW=51.76±0.8 Hyb50+CW=50.25 | Orc=70.2 10NN=65.4 | DU P+CW=45.6/53.4 H50+CW=45.5/52.9
+[SOWF refresh ep100] mode=dual_pow val_cov=False rho_w=0.330
+  ep 110/200 | loss=4.218 (cls=0.191 clu=0.908 srd=0.071) | 52.7s | peakVRAM=4570MB
+[SOWF refresh ep110] mode=dual_pow val_cov=False rho_w=0.335
+  ep 120/200 | loss=4.185 (cls=0.171 clu=0.901 srd=0.071) | 49.4s | peakVRAM=4570MB
+[SOWF refresh ep120] mode=dual_pow val_cov=False rho_w=0.333
+  ep 130/200 | loss=4.153 (cls=0.165 clu=0.864 srd=0.068) | 50.6s | peakVRAM=4570MB
+[SOWF refresh ep130] mode=dual_pow val_cov=False rho_w=0.351
+  ep 140/200 | loss=4.177 (cls=0.161 clu=0.891 srd=0.068) | 48.3s | peakVRAM=4570MB
+[SOWF refresh ep140] mode=dual_pow val_cov=False rho_w=0.356
+  ep 150/200 | loss=4.132 (cls=0.163 clu=0.858 srd=0.065) | 50.5s | peakVRAM=4570MB
+[SOWF refresh ep150] mode=dual_pow val_cov=False rho_w=0.358
+  ep 160/200 | loss=4.135 (cls=0.171 clu=0.851 srd=0.067) | 50.7s | peakVRAM=4570MB
+[SOWF refresh ep160] mode=dual_pow val_cov=False rho_w=0.363
+  ep 170/200 | loss=4.170 (cls=0.172 clu=0.887 srd=0.065) | 51.4s | peakVRAM=4570MB
+[SOWF refresh ep170] mode=dual_pow val_cov=False rho_w=0.370
+  ep 180/200 | loss=4.165 (cls=0.171 clu=0.867 srd=0.066) | 48.1s | peakVRAM=4570MB
+[SOWF refresh ep180] mode=dual_pow val_cov=False rho_w=0.369
+  ep 190/200 | loss=4.126 (cls=0.162 clu=0.845 srd=0.063) | 43.3s | peakVRAM=4570MB
+[SOWF refresh ep190] mode=dual_pow val_cov=False rho_w=0.369
+  ep 200/200 | loss=4.153 (cls=0.162 clu=0.874 srd=0.063) | 42.5s | peakVRAM=4570MB
+  [MILESTONE ep=200] HEAD=45.13 | TE RAW+KM=49.59±0.5(uF=29.1) PLDA+CW=51.78±0.5 Hyb50+CW=50.25 | Orc=69.6 10NN=65.3 | DU P+CW=44.9/51.9 H50+CW=44.3/51.1
+[DONE] audit_simgcd_lpft_air_s0_swgcd saved to /content/sowf_out/audit_simgcd_lpft_air_s0_swgcd in 10768.7s

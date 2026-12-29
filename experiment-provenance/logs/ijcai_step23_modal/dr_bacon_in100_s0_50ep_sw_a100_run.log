@@ -1,0 +1,28 @@
+[START BACON] dr_bacon_in100_s0_50ep_sw_a100 | imagenet_100 imb=None (C=100, K=50) | bb=dinov2_vitb14 | D_L=3166 D_U=9039 Test=5000 | seed=0 ep=50 bs=128 | bacon(p=1.1,memax=1.0,cl_wu=1,a_k=0.8,a_u=0.5,wd=5e-05,freq=kmeans/ema=0.5,ema_t=False) | srd=2.0(wiener,a=1.0,R=10,tau=0.15/0.1,adapt=True) | bia=0.0 | milestones=[10, 20, 30, 40, 50]
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+[backbone] dinov2_vitb14 offline: repo=/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main weights=/bacon-storage/torch-cache/hub/checkpoints/dinov2_vitb14_pretrain.pth
+/usr/local/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[BACON SOWF ep0] mode=wiener rho_w=0.166 eff_w=1.390 eff_tau_t=0.100
+  ep 001/050 | loss=5.034 (ce=0.987 cl=3.657 srd=0.280) | 78.3s | peakVRAM=4368MB
+  ep 005/050 | loss=4.256 (ce=0.470 cl=3.622 srd=0.117) | 80.6s | peakVRAM=4369MB
+  ep 010/050 | loss=4.149 (ce=0.404 cl=3.606 srd=0.100) | 80.8s | peakVRAM=4370MB
+  [MILESTONE ep=010] HEAD=67.58 | TE RAW+KM=86.50(uF=76.2) RAW+CW=90.25 PLDA+CW=89.56 H50+CW=89.93 | Orc=92.4 10NN=93.2 | DU R_CW=79.9 P_CW=79.2
+[BACON SOWF refresh ep10] mode=wiener rho_w=0.059
+  ep 020/050 | loss=4.088 (ce=0.349 cl=3.619 srd=0.086) | 81.0s | peakVRAM=4371MB
+  [MILESTONE ep=020] HEAD=66.46 | TE RAW+KM=84.41(uF=74.2) RAW+CW=89.90 PLDA+CW=89.75 H50+CW=89.65 | Orc=92.4 10NN=93.0 | DU R_CW=79.7 P_CW=78.6
+[BACON SOWF refresh ep20] mode=wiener rho_w=0.071
+  ep 030/050 | loss=4.036 (ce=0.324 cl=3.601 srd=0.080) | 82.7s | peakVRAM=4371MB
+  [MILESTONE ep=030] HEAD=66.20 | TE RAW+KM=84.89(uF=77.4) RAW+CW=89.67 PLDA+CW=89.95 H50+CW=90.13 | Orc=92.7 10NN=93.1 | DU R_CW=79.4 P_CW=79.3
+[BACON SOWF refresh ep30] mode=wiener rho_w=0.078
+  ep 040/050 | loss=3.993 (ce=0.313 cl=3.573 srd=0.077) | 81.6s | peakVRAM=4371MB
+  [MILESTONE ep=040] HEAD=66.18 | TE RAW+KM=85.83(uF=74.4) RAW+CW=89.11 PLDA+CW=90.17 H50+CW=89.84 | Orc=92.6 10NN=92.9 | DU R_CW=79.9 P_CW=80.1
+[BACON SOWF refresh ep40] mode=wiener rho_w=0.082
+  ep 050/050 | loss=4.013 (ce=0.317 cl=3.589 srd=0.077) | 81.5s | peakVRAM=4371MB
+  [MILESTONE ep=050] HEAD=66.40 | TE RAW+KM=85.58(uF=73.6) RAW+CW=90.20 PLDA+CW=89.81 H50+CW=90.41 | Orc=92.6 10NN=93.0 | DU R_CW=80.0 P_CW=79.4
+[DONE] dr_bacon_in100_s0_50ep_sw_a100 saved to /bacon-storage/outputs/ijcai_step23/dr_bacon_in100_s0_50ep_sw_a100 in 4455.8s

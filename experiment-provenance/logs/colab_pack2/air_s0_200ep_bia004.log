@@ -1,0 +1,38 @@
+[SPLIT] Aircraft LT split_dir=data_uq_idxs_bacon/aircraft_ssb_k50_imb10
+[START] air_s0_200ep_bia004 | aircraft imb=10 (C=100, K=50) | D_L_tr=645 D_L_val=0 D_U=1948 Test=3333 | seed=0 ep=200 | srd=0.0(dual_pow,a=0.35,R=10,tau=0.15/0.1,adapt=False,val=0.0) | milestones=[30, 60, 100, 200]
+Using cache found in /root/.cache/torch/hub/facebookresearch_dinov2_main
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+/usr/local/lib/python3.13/dist-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+  ep 001/200 | loss=7.697 (cls=3.133 clu=3.732 srd=0.000) | 55.4s | peakVRAM=3430MB
+  ep 005/200 | loss=5.589 (cls=1.209 clu=2.288 srd=0.000) | 53.0s | peakVRAM=3430MB
+  ep 010/200 | loss=4.777 (cls=0.660 clu=1.745 srd=0.000) | 46.1s | peakVRAM=3430MB
+  ep 020/200 | loss=4.214 (cls=0.321 clu=1.318 srd=0.000) | 53.7s | peakVRAM=3430MB
+  ep 030/200 | loss=4.032 (cls=0.247 clu=1.106 srd=0.000) | 49.5s | peakVRAM=3430MB
+  [MILESTONE ep=030] HEAD=44.91 | TE RAW+KM=46.95±0.1(uF=31.5) PLDA+CW=53.90±0.3 Hyb50+CW=52.00 | Orc=64.3 10NN=60.7 | DU P+CW=47.6/56.8 H50+CW=46.6/56.6
+  ep 040/200 | loss=3.946 (cls=0.211 clu=1.037 srd=0.000) | 58.2s | peakVRAM=3430MB
+  ep 050/200 | loss=3.937 (cls=0.194 clu=1.010 srd=0.000) | 55.6s | peakVRAM=3430MB
+  ep 060/200 | loss=3.888 (cls=0.167 clu=0.982 srd=0.000) | 55.4s | peakVRAM=3430MB
+  [MILESTONE ep=060] HEAD=43.63 | TE RAW+KM=46.19±0.9(uF=30.4) PLDA+CW=53.89±0.2 Hyb50+CW=52.14 | Orc=63.9 10NN=60.8 | DU P+CW=47.2/55.6 H50+CW=46.3/54.4
+  ep 070/200 | loss=3.835 (cls=0.151 clu=0.933 srd=0.000) | 54.5s | peakVRAM=3430MB
+  ep 080/200 | loss=3.875 (cls=0.157 clu=0.936 srd=0.000) | 54.7s | peakVRAM=3430MB
+  ep 090/200 | loss=3.813 (cls=0.137 clu=0.918 srd=0.000) | 59.8s | peakVRAM=3430MB
+  ep 100/200 | loss=3.822 (cls=0.128 clu=0.906 srd=0.000) | 60.8s | peakVRAM=3430MB
+  [MILESTONE ep=100] HEAD=41.81 | TE RAW+KM=47.02±0.5(uF=29.1) PLDA+CW=52.71±0.5 Hyb50+CW=52.07 | Orc=62.9 10NN=60.3 | DU P+CW=44.5/52.5 H50+CW=45.2/52.7
+  ep 110/200 | loss=3.824 (cls=0.138 clu=0.889 srd=0.000) | 41.9s | peakVRAM=3430MB
+  ep 120/200 | loss=3.785 (cls=0.122 clu=0.877 srd=0.000) | 42.0s | peakVRAM=3430MB
+  ep 130/200 | loss=3.787 (cls=0.114 clu=0.876 srd=0.000) | 42.1s | peakVRAM=3430MB
+  ep 140/200 | loss=3.784 (cls=0.117 clu=0.873 srd=0.000) | 41.4s | peakVRAM=3430MB
+  ep 150/200 | loss=3.734 (cls=0.116 clu=0.831 srd=0.000) | 41.6s | peakVRAM=3430MB
+  ep 160/200 | loss=3.722 (cls=0.112 clu=0.818 srd=0.000) | 42.2s | peakVRAM=3430MB
+  ep 170/200 | loss=3.739 (cls=0.114 clu=0.838 srd=0.000) | 41.5s | peakVRAM=3430MB
+  ep 180/200 | loss=3.782 (cls=0.115 clu=0.861 srd=0.000) | 41.6s | peakVRAM=3430MB
+  ep 190/200 | loss=3.715 (cls=0.112 clu=0.792 srd=0.000) | 42.3s | peakVRAM=3430MB
+  ep 200/200 | loss=3.751 (cls=0.112 clu=0.832 srd=0.000) | 41.5s | peakVRAM=3430MB
+  [MILESTONE ep=200] HEAD=40.69 | TE RAW+KM=47.65±0.7(uF=31.2) PLDA+CW=52.62±0.2 Hyb50+CW=50.24 | Orc=65.2 10NN=60.7 | DU P+CW=41.9/50.3 H50+CW=41.9/49.8
+[DONE] air_s0_200ep_bia004 saved to /content/sowf_out/air_s0_200ep_bia004 in 10100.8s

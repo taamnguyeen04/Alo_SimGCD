@@ -1,0 +1,28 @@
+[START BACON] audit_bacon_v3par_c100_ir50_s0_ema_swgcd | cifar100 imb=50 (C=100, K=80) | D_L=4418 D_U=6931 Test=10000 | seed=0 ep=100 | bacon(p=1.1,memax=1.0,cl_wu=1,a_k=0.8,a_u=0.5,wd=0.0001,freq=parametric_hungarian/ema=0.5,ema_t=True) | srd=2.0(dual_pow,a=1.0,R=0,tau=0.15/0.1,adapt=True) | bia=0.0 | milestones=[30, 60, 100]
+Using cache found in /root/.cache/torch/hub/facebookresearch_dinov2_main
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+/usr/local/lib/python3.13/dist-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[BACON EMA TEACHER] ON (m0=0.996 -> 1.0 cosine)
+[BACON SOWF ep0] mode=dual_pow rho_w=0.116 eff_w=1.562 eff_tau_t=0.100
+  ep 001/100 | loss=7.957 (ce=3.698 cl=3.757 srd=0.321) | 240.5s | peakVRAM=4588MB
+  ep 005/100 | loss=5.049 (ce=0.978 cl=3.826 srd=0.157) | 244.8s | peakVRAM=4590MB
+  ep 010/100 | loss=4.486 (ce=0.596 cl=3.691 srd=0.127) | 253.6s | peakVRAM=4592MB
+  ep 020/100 | loss=4.184 (ce=0.381 cl=3.637 srd=0.107) | 254.5s | peakVRAM=4593MB
+  ep 030/100 | loss=4.119 (ce=0.339 cl=3.626 srd=0.099) | 259.6s | peakVRAM=4593MB
+  [MILESTONE ep=030] HEAD=59.93 | TE RAW+KM=77.16(uF=79.4) RAW+CW=79.97 PLDA+CW=80.39 H50+CW=80.28 | Orc=86.7 10NN=86.6 | DU R_CW=70.6 P_CW=73.1
+  ep 040/100 | loss=4.082 (ce=0.330 cl=3.608 srd=0.092) | 254.7s | peakVRAM=4593MB
+  ep 050/100 | loss=4.072 (ce=0.333 cl=3.603 srd=0.087) | 255.0s | peakVRAM=4593MB
+  ep 060/100 | loss=4.064 (ce=0.323 cl=3.612 srd=0.082) | 246.3s | peakVRAM=4593MB
+  [MILESTONE ep=060] HEAD=59.88 | TE RAW+KM=76.49(uF=69.9) RAW+CW=80.93 PLDA+CW=81.22 H50+CW=80.90 | Orc=86.7 10NN=86.7 | DU R_CW=68.7 P_CW=73.6
+  ep 070/100 | loss=4.053 (ce=0.322 cl=3.607 srd=0.079) | 244.8s | peakVRAM=4593MB
+  ep 080/100 | loss=4.050 (ce=0.321 cl=3.606 srd=0.079) | 243.9s | peakVRAM=4593MB
+  ep 090/100 | loss=4.041 (ce=0.317 cl=3.603 srd=0.077) | 244.2s | peakVRAM=4593MB
+  ep 100/100 | loss=4.036 (ce=0.315 cl=3.602 srd=0.076) | 174.5s | peakVRAM=4593MB
+  [MILESTONE ep=100] HEAD=60.46 | TE RAW+KM=78.66(uF=75.0) RAW+CW=80.54 PLDA+CW=81.86 H50+CW=80.49 | Orc=86.5 10NN=86.7 | DU R_CW=69.4 P_CW=72.7
+[DONE] audit_bacon_v3par_c100_ir50_s0_ema_swgcd saved to /content/sowf_out/audit_bacon_v3par_c100_ir50_s0_ema_swgcd in 25567.2s

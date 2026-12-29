@@ -1,0 +1,27 @@
+[SPLIT] Aircraft LT split_dir=data_uq_idxs_bacon/aircraft_ssb_k50_imb10
+[START SELEX] selex_v2_air_s1_50ep_swgcd_a0 | aircraft imb=10 (C=100, K=50) | D_L=645 D_U=1948 Test=3333 | seed=1 ep=50 | official=True(dist=euclidean,gfb=9,T=0.5,sm=0.75,wd=0.0001,p_int=1,pdim=65536) | srd=2.0(dual_pow,a=0.0,R=10,tau=0.15/0.1,adapt=False) | milestones=[25, 50]
+Using cache found in /root/.cache/torch/hub/facebookresearch_dinov2_main
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+/usr/local/lib/python3.13/dist-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[SELEX SOWF ep0] mode=dual_pow rho_w=0.027 eff_w=2.000 eff_tau_t=0.100
+  ep 001/050 | loss=7.725 (con=5.484 sup=7.200 srd=1.450) | 44.0s | peakVRAM=9553MB
+  ep 005/050 | loss=6.627 (con=5.435 sup=5.645 srd=1.053) | 72.8s | peakVRAM=9553MB
+  ep 010/050 | loss=5.762 (con=5.371 sup=4.635 srd=0.730) | 73.1s | peakVRAM=9553MB
+[SELEX SOWF refresh ep10] mode=dual_pow rho_w=0.013
+  ep 020/050 | loss=4.900 (con=5.312 sup=4.836 srd=0.301) | 72.9s | peakVRAM=9555MB
+[SELEX SOWF refresh ep20] mode=dual_pow rho_w=0.019
+  ep 025/050 | loss=4.702 (con=5.288 sup=4.936 srd=0.201) | 73.5s | peakVRAM=9555MB
+  [MILESTONE ep=025] TE RAW+KM=31.50(uF=28.4) RAW+CW=30.55 PLDA+CW=30.17 H50+CW=30.62 | Orc=38.7 10NN=38.7 | DU R_CW=31.6 P_CW=30.2
+  ep 030/050 | loss=4.635 (con=5.276 sup=4.800 srd=0.183) | 72.9s | peakVRAM=9555MB
+[SELEX SOWF refresh ep30] mode=dual_pow rho_w=0.031
+  ep 040/050 | loss=4.539 (con=5.249 sup=4.680 srd=0.154) | 73.6s | peakVRAM=9555MB
+[SELEX SOWF refresh ep40] mode=dual_pow rho_w=0.044
+  ep 050/050 | loss=4.564 (con=5.241 sup=4.683 srd=0.169) | 73.3s | peakVRAM=9555MB
+  [MILESTONE ep=050] TE RAW+KM=33.76(uF=22.2) RAW+CW=33.91 PLDA+CW=33.94 H50+CW=34.15 | Orc=42.6 10NN=43.0 | DU R_CW=35.3 P_CW=33.3
+[DONE] selex_v2_air_s1_50ep_swgcd_a0 saved to /content/sowf_out/selex_v2_air_s1_50ep_swgcd_a0 in 3775.7s

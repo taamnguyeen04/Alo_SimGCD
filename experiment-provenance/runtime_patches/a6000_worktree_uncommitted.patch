@@ -1,0 +1,142 @@
+diff --git a/sowf_a6000/modal_sowf_t4.py b/sowf_a6000/modal_sowf_t4.py
+index 22a8952..c1f1882 100644
+--- a/sowf_a6000/modal_sowf_t4.py
++++ b/sowf_a6000/modal_sowf_t4.py
+@@ -63,11 +63,13 @@ def _base_env() -> Dict[str, str]:
+     env["TORCH_HOME"] = TORCH_CACHE_DIR
+     env["SIMGCD_DINO_REPO"] = f"{TORCH_CACHE_DIR}/hub/facebookresearch_dinov2_main"
+     env["SIMGCD_DINO_WEIGHTS"] = f"{TORCH_CACHE_DIR}/hub/checkpoints/dinov2_vitb14_pretrain.pth"
++    herb_root = f"{DATA_DIR}/herbarium" if os.path.isdir(f"{DATA_DIR}/herbarium") else f"{DATA_DIR}/herbarium_19"
+     env["SIMGCD_CUB_ROOT"] = f"{DATA_DIR}/cub"
+     env["SIMGCD_SCARS_ROOT"] = f"{DATA_DIR}/cars"
+     env["SIMGCD_CIFAR100_ROOT"] = f"{DATA_DIR}/cifar100"
+     env["SIMGCD_AIRCRAFT_ROOT"] = f"{DATA_DIR}/aircraft/fgvc-aircraft-2013b"
+     env["SIMGCD_IMAGENET_ROOT"] = f"{DATA_DIR}/imagenet"
++    env["SIMGCD_HERBARIUM_ROOT"] = herb_root
+     return env
+ 
+ 
+@@ -107,7 +109,7 @@ def prep_cache_and_cifar100() -> str:
+     volumes={STORAGE_DIR: storage_volume},
+     cpu=4.0,
+     memory=16384,
+-    timeout=4 * 3600,
++    timeout=12 * 3600,
+ )
+ def run_job(job: Dict) -> str:
+     """Execute one training run via sowf_a6000/train_simgcd_killtest.py and commit volume outputs."""
+@@ -118,7 +120,6 @@ def run_job(job: Dict) -> str:
+         "python", "-u", "sowf_a6000/train_simgcd_killtest.py",
+         "--run_name", str(job["run_name"]),
+         "--dataset", str(job["dataset"]),
+-        "--imb_ratio", str(job["imb_ratio"]),
+         "--seed", str(job.get("seed", 0)),
+         "--epochs", str(job.get("epochs", 200)),
+         "--num_workers", "4",
+@@ -133,10 +134,15 @@ def run_job(job: Dict) -> str:
+         "--eval_epochs", str(job.get("eval_epochs", "30,60,100,200")),
+         "--out_root", OUT_ROOT,
+     ]
++    if job.get("imb_ratio") is not None:
++        cmd += ["--imb_ratio", str(job["imb_ratio"])]
+     if job.get("adaptive_srd", False):
+         cmd.append("--adaptive_srd")
+     if job.get("auto_match_tau", False):
+         cmd.append("--auto_match_tau")
++    last_pt = Path(OUT_ROOT) / str(job["run_name"]) / "last.pt"
++    if last_pt.is_file():
++        cmd += ["--resume", str(last_pt)]
+ 
+     print(f"[MODAL T4] Starting {job['run_name']}:\n  " + " ".join(cmd), flush=True)
+     proc = subprocess.Popen(cmd, cwd=REMOTE_REPO, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+@@ -209,6 +215,49 @@ def launch_wave() -> None:
+     print_summary.remote()
+ 
+ 
++@app.local_entrypoint()
++def launch(
++    run_name: str,
++    dataset: str = "herbarium_19",
++    imb_ratio: int | None = None,
++    seed: int = 0,
++    epochs: int = 100,
++    srd_weight: float = 0.0,
++    sowf_mode: str = "dual_pow",
++    sowf_beta: float = 0.20,
++    sowf_refresh: int = 10,
++    anchor_alpha: float = 0.35,
++    srd_tau_s: float = 0.15,
++    srd_tau_t: float = 0.10,
++    val_frac: float = 0.0,
++    adaptive_srd: bool = False,
++    auto_match_tau: bool = False,
++    eval_epochs: str = "30,60,100",
++    gpu: str = "T4",
++) -> None:
++    job = dict(
++        run_name=run_name,
++        dataset=dataset,
++        imb_ratio=imb_ratio,
++        seed=seed,
++        epochs=epochs,
++        srd_weight=srd_weight,
++        sowf_mode=sowf_mode,
++        sowf_beta=sowf_beta,
++        sowf_refresh=sowf_refresh,
++        anchor_alpha=anchor_alpha,
++        srd_tau_s=srd_tau_s,
++        srd_tau_t=srd_tau_t,
++        val_frac=val_frac,
++        adaptive_srd=adaptive_srd,
++        auto_match_tau=auto_match_tau,
++        eval_epochs=eval_epochs,
++    )
++    print(f"[LAUNCH] {run_name} on Modal GPU={gpu}...", flush=True)
++    res = run_job.with_options(gpu=gpu).remote(job)
++    print(f"[FINISHED] {res}", flush=True)
++
++
+ @app.local_entrypoint()
+ def summarize() -> None:
+     print_summary.remote()
+diff --git a/sowf_a6000/train_simgcd_killtest.py b/sowf_a6000/train_simgcd_killtest.py
+index 27b8dba..2ff643d 100644
+--- a/sowf_a6000/train_simgcd_killtest.py
++++ b/sowf_a6000/train_simgcd_killtest.py
+@@ -263,6 +263,7 @@ def build_parser() -> argparse.ArgumentParser:
+     p.add_argument("--dump_milestone_npz", action="store_true", default=False, help="Save compact float16 epXXX_features.npz at every eval milestone (for trajectory audit)")
+     p.add_argument("--save_ckpt", action="store_true", default=True, help="Save last.pt, best_du.pt, and best_test.pt")
+     p.add_argument("--no_save_ckpt", action="store_true", default=False, help="Disable saving .pt checkpoints")
++    p.add_argument("--resume", type=str, default="", help="Optional path to last.pt to resume training")
+     p.add_argument("--out_root", type=str, required=True)
+     p.add_argument("--overwrite", action="store_true", default=False, help="Re-run even if summary.json already exists")
+     return p
+@@ -416,8 +417,26 @@ def main() -> None:
+     do_save_ckpt = bool(args.save_ckpt and not args.no_save_ckpt)
+     best_du_score, best_du_epoch = -1.0, -1
+     best_test_score, best_test_epoch = -1.0, -1
+-
+-    for epoch in range(args.epochs):
++    start_epoch = 0
++    if args.resume and Path(args.resume).is_file():
++        ck = torch.load(args.resume, map_location=DEVICE, weights_only=False)
++        backbone.load_state_dict(ck["backbone"])
++        projector.load_state_dict(ck["projector"])
++        if use_srd and sowf_buf is not None and ck.get("sowf_buf") is not None:
++            sowf_buf.load_state_dict(ck["sowf_buf"])
++            ref_blocks, ref_norm = clone_tail_blocks(backbone, args.grad_from_block)
++        if ck.get("optimizer") is not None:
++            optimizer.load_state_dict(ck["optimizer"])
++        if ck.get("scheduler") is not None:
++            scheduler.load_state_dict(ck["scheduler"])
++        start_epoch = int(ck["epoch"])
++        curve_csv = out_dir / "epoch_curve.csv"
++        if curve_csv.is_file():
++            with open(curve_csv, "r", encoding="utf-8") as f:
++                milestone_rows = list(csv.DictReader(f))
++        print(f"[RESUME] Loaded {args.resume} at epoch {start_epoch}/{args.epochs} (kept {len(milestone_rows)} curve rows)", flush=True)
++
++    for epoch in range(start_epoch, args.epochs):
+         t_ep = time.time()
+         if use_srd and epoch > 0 and args.sowf_refresh > 0 and (epoch % args.sowf_refresh == 0):
+             xl_e, _, yl_e = extract_features_and_logits(backbone, projector, cov_loader)

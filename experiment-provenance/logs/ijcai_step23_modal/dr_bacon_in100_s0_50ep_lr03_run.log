@@ -1,0 +1,24 @@
+[START BACON] dr_bacon_in100_s0_50ep_lr03 | imagenet_100 imb=None (C=100, K=50) | bb=dinov2_vitb14 | D_L=3166 D_U=9039 Test=5000 | seed=0 ep=50 bs=128 | bacon(p=1.1,memax=1.0,cl_wu=1,a_k=0.8,a_u=0.5,wd=5e-05,freq=kmeans/ema=0.5,ema_t=False) | srd=0.0(wiener,a=0.7,R=0,tau=0.15/0.1,adapt=False) | bia=0.0 | milestones=[10, 20, 30, 40, 50]
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+[backbone] dinov2_vitb14 offline: repo=/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main weights=/bacon-storage/torch-cache/hub/checkpoints/dinov2_vitb14_pretrain.pth
+/usr/local/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[BACON LP-FT/M1] ON (warmup=0 ep, bb_lr_scale=0.3)
+  ep 001/050 | loss=4.731 (ce=1.083 cl=3.648 srd=0.000) | 75.1s | peakVRAM=3924MB
+  ep 005/050 | loss=4.097 (ce=0.508 cl=3.588 srd=0.000) | 77.0s | peakVRAM=3925MB
+  ep 010/050 | loss=3.972 (ce=0.405 cl=3.568 srd=0.000) | 77.6s | peakVRAM=3926MB
+  [MILESTONE ep=010] HEAD=59.22 | TE RAW+KM=83.69(uF=64.9) RAW+CW=86.06 PLDA+CW=86.61 H50+CW=86.75 | Orc=91.4 10NN=92.2 | DU R_CW=76.0 P_CW=76.7
+  ep 020/050 | loss=3.906 (ce=0.337 cl=3.568 srd=0.000) | 77.4s | peakVRAM=3927MB
+  [MILESTONE ep=020] HEAD=59.14 | TE RAW+KM=84.10(uF=70.9) RAW+CW=86.71 PLDA+CW=86.35 H50+CW=87.10 | Orc=91.6 10NN=92.0 | DU R_CW=75.4 P_CW=77.4
+  ep 030/050 | loss=3.853 (ce=0.316 cl=3.537 srd=0.000) | 77.4s | peakVRAM=3927MB
+  [MILESTONE ep=030] HEAD=57.98 | TE RAW+KM=82.13(uF=66.8) RAW+CW=86.37 PLDA+CW=86.79 H50+CW=86.33 | Orc=91.5 10NN=92.1 | DU R_CW=75.7 P_CW=76.7
+  ep 040/050 | loss=3.828 (ce=0.301 cl=3.527 srd=0.000) | 77.1s | peakVRAM=3927MB
+  [MILESTONE ep=040] HEAD=58.20 | TE RAW+KM=83.55(uF=74.5) RAW+CW=86.22 PLDA+CW=86.29 H50+CW=86.39 | Orc=91.5 10NN=92.0 | DU R_CW=74.2 P_CW=76.6
+  ep 050/050 | loss=3.837 (ce=0.307 cl=3.530 srd=0.000) | 77.3s | peakVRAM=3927MB
+  [MILESTONE ep=050] HEAD=58.50 | TE RAW+KM=80.64(uF=63.1) RAW+CW=85.54 PLDA+CW=86.59 H50+CW=86.37 | Orc=91.4 10NN=92.1 | DU R_CW=75.1 P_CW=75.9
+[DONE] dr_bacon_in100_s0_50ep_lr03 saved to /bacon-storage/outputs/ijcai_step23/dr_bacon_in100_s0_50ep_lr03 in 4469.8s

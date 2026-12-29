@@ -1,0 +1,27 @@
+[SPLIT] Aircraft LT split_dir=data_uq_idxs_bacon/aircraft_ssb_k50_imb10
+[START BACON] dr_bacon_air_s0_60ep_lr03 | aircraft imb=10 (C=100, K=50) | bb=dinov2_vitb14 | D_L=645 D_U=1948 Test=3333 | seed=0 ep=60 bs=128 | bacon(p=1.1,memax=1.0,cl_wu=1,a_k=0.8,a_u=0.5,wd=5e-05,freq=kmeans/ema=0.5,ema_t=False) | srd=0.0(wiener,a=0.7,R=0,tau=0.15/0.1,adapt=False) | bia=0.0 | milestones=[10, 20, 30, 40, 50, 60]
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+[backbone] dinov2_vitb14 offline: repo=/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main weights=/bacon-storage/torch-cache/hub/checkpoints/dinov2_vitb14_pretrain.pth
+/usr/local/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[BACON LP-FT/M1] ON (warmup=0 ep, bb_lr_scale=0.3)
+  ep 001/060 | loss=7.023 (ce=2.799 cl=4.224 srd=0.000) | 24.6s | peakVRAM=3922MB
+  ep 005/060 | loss=4.970 (ce=1.001 cl=3.969 srd=0.000) | 24.4s | peakVRAM=3925MB
+  ep 010/060 | loss=4.454 (ce=0.684 cl=3.770 srd=0.000) | 25.2s | peakVRAM=3925MB
+  [MILESTONE ep=010] HEAD=39.13 | TE RAW+KM=41.29(uF=39.0) RAW+CW=41.10 PLDA+CW=50.20 H50+CW=50.64 | Orc=63.7 10NN=60.5 | DU R_CW=39.8 P_CW=43.8
+  ep 020/060 | loss=4.080 (ce=0.483 cl=3.596 srd=0.000) | 24.4s | peakVRAM=3925MB
+  [MILESTONE ep=020] HEAD=39.92 | TE RAW+KM=43.94(uF=38.4) RAW+CW=42.27 PLDA+CW=52.18 H50+CW=51.75 | Orc=67.1 10NN=62.8 | DU R_CW=42.2 P_CW=46.3
+  ep 030/060 | loss=3.982 (ce=0.428 cl=3.554 srd=0.000) | 24.5s | peakVRAM=3926MB
+  [MILESTONE ep=030] HEAD=39.39 | TE RAW+KM=45.07(uF=42.7) RAW+CW=43.64 PLDA+CW=52.22 H50+CW=52.34 | Orc=67.5 10NN=62.7 | DU R_CW=41.0 P_CW=46.3
+  ep 040/060 | loss=3.976 (ce=0.414 cl=3.562 srd=0.000) | 24.5s | peakVRAM=3926MB
+  [MILESTONE ep=040] HEAD=41.53 | TE RAW+KM=44.98(uF=42.3) RAW+CW=43.44 PLDA+CW=52.17 H50+CW=51.69 | Orc=67.8 10NN=62.0 | DU R_CW=40.9 P_CW=46.1
+  ep 050/060 | loss=3.942 (ce=0.403 cl=3.538 srd=0.000) | 24.2s | peakVRAM=3926MB
+  [MILESTONE ep=050] HEAD=42.01 | TE RAW+KM=44.81(uF=37.9) RAW+CW=43.91 PLDA+CW=52.08 H50+CW=51.32 | Orc=67.7 10NN=62.4 | DU R_CW=40.1 P_CW=47.1
+  ep 060/060 | loss=3.913 (ce=0.389 cl=3.524 srd=0.000) | 24.8s | peakVRAM=3926MB
+  [MILESTONE ep=060] HEAD=41.87 | TE RAW+KM=44.99(uF=36.6) RAW+CW=44.35 PLDA+CW=52.35 H50+CW=52.40 | Orc=67.5 10NN=62.0 | DU R_CW=41.0 P_CW=45.3
+[DONE] dr_bacon_air_s0_60ep_lr03 saved to /bacon-storage/outputs/ijcai_step23/dr_bacon_air_s0_60ep_lr03 in 1954.4s

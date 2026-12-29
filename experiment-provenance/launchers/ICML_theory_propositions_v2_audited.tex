@@ -1,0 +1,62 @@
+% ============================================================================
+% Audited Theoretical Analysis (v2 — Post-Adversarial Review of Critique #7)
+% Strictly separates exact mathematical results under stated assumptions from
+% empirical heuristics (beta=0.2, finite-sample low-shot degradation).
+% Fixes the prior x^T A y vs x^T A^2 y bug explicitly.
+% ============================================================================
+
+\section{Theoretical Analysis (Audited): Linear Open-World Filtering Under Shared Nuisance}
+\label{sec:theory_audited}
+
+We state precisely what can—and cannot—be derived from a shared-nuisance open-world Gaussian model, explicitly distinguishing exact mathematical identities under idealized assumptions from empirical design choices validated on real ViT representations.
+
+\subsection{Assumptions and Open-World Generative Model}
+Let $z = f_\theta(x) \in \mathbb{R}^d$ denote feature embeddings for categories $\mathcal{C} = \mathcal{C}_{\mathrm{kn}} \cup \mathcal{C}_{\mathrm{nov}}$ ($|\mathcal{C}_{\mathrm{kn}}| = K$, $|\mathcal{C}| = C$). Assume the following idealized model:
+\begin{enumerate}
+  \item[\textbf{(A1)}] \textbf{Shared Within-Class Nuisance Covariance:} For every class $c \in \mathcal{C}$ (both Known and unseen Novel), $z \mid (y = c) \sim \mathcal{N}(\mu_c, \Sigma_W)$ with a common positive-definite $\Sigma_W \succ 0$.
+  \item[\textbf{(A2)}] \textbf{Open-World Mixture Total Covariance:} Unlabeled + labeled features follow a mixture with proportions $\pi_c > 0$ ($\sum_{c \in \mathcal{C}} \pi_c = 1$), yielding $\Sigma_T = \mathrm{Cov}(z) = \Sigma_W + \Sigma_B^{\mathrm{all}}$ where $\Sigma_B^{\mathrm{all}} = \sum_{c \in \mathcal{C}} \pi_c (\mu_c - \bar{\mu})(\mu_c - \bar{\mu})^\top \succeq 0$.
+\end{enumerate}
+
+\paragraph{Remark on Long-Tailed Mismatch and $\gamma_j < 1$.}
+In practice, $\hat{\Sigma}_W$ is estimated with \emph{class-balanced} Empirical-Bayes weights $w_k$ on $D_L$, whereas $\hat{\Sigma}_T$ is \emph{frequency-weighted} by the long-tailed sample counts in $D_L \cup D_U$. When classes are heteroscedastic ($\Sigma_{W,c} \neq \Sigma_W$) or estimated from finite samples, the empirical generalized eigenvalues $\hat{\gamma}_j$ of $(\hat{\Sigma}_T, \hat{\Sigma}_W)$ can strictly satisfy $\hat{\gamma}_j < 1$. Thus $\hat{\gamma}_j \le 1$ is a finite-sample/heteroscedastic indicator of nuisance-dominated directions, not an exact zero-signal guarantee unless (A1)--(A2) hold identically.
+
+\subsection{Proposition 1 (Audited): First-Order Asymmetry of Fixed-Norm Updates}
+Let $m_{\mathrm{nov}}(\theta) = \mathbb{E}_{z \sim \mathcal{D}_n}[\langle z_\theta, \mu_{n,\theta}\rangle - \langle z_\theta, \mu_{k^*,\theta}\rangle]$ be the local Novel-vs-nearest-Known cosine margin.
+\begin{proposition}[Isotropic Perturbation Variance vs.\ Sphere-Normalized Subspace Amplification]
+\label{prop:audited_drift}
+\begin{enumerate}
+  \item For an isotropic parameter perturbation $\Delta\theta = r \cdot u$ ($u \sim \mathrm{Unif}(\mathbb{S}^{p-1})$), first-order Taylor expansion gives $\mathbb{E}_u[\Delta m_{\mathrm{nov}}] = 0$ and $\mathrm{Var}_u[\Delta m_{\mathrm{nov}}] = \frac{r^2}{p}\|\nabla_\theta m_{\mathrm{nov}}(\theta_0)\|_2^2$.
+  \item For any pre-normalized feature decomposition $\tilde{z} = \tilde{z}_{\parallel} + \tilde{z}_{\perp}$ (with $\tilde{z}_{\parallel} \perp \tilde{z}_{\perp}$), scaling the $\parallel$-component by $(1+\alpha)$ ($\alpha > 0$) while leaving $\tilde{z}_\perp$ unchanged contracts the unit-sphere-normalized orthogonal difference between any two points sharing equal norm $\|z\|_2 = 1$ by
+  \begin{equation}
+    \frac{\|P_\perp(z_1' - z_2')\|_2}{\|P_\perp(z_1 - z_2)\|_2}
+    = \frac{1}{\sqrt{1 + (2\alpha + \alpha^2)\|P_\parallel z\|_2^2}} < 1.
+  \end{equation}
+\end{enumerate}
+\end{proposition}
+\noindent\textit{Scope Note:} Proposition~\ref{prop:audited_drift}(2) is a purely geometric identity on $\mathbb{S}^{d-1}$. Whether a specific training objective (e.g., Known CE, SupCon, InfoNCE, Self-Distillation, or Me-Max) actually induces $\alpha > 0$ along $\mathcal{S}_{\mathrm{kn}}$ and causes Novel-vs-Novel ($N\!\to\!N$) vs.\ Novel-to-Known ($N\!\to\!K$) errors is an \textbf{empirical question} tested directly in Track~A1.
+
+\subsection{Proposition 2 (Audited & Corrected): Predictive-Mean Cross-Kernel of $(\Sigma_T, \Sigma_W)$}
+Let $M = \Sigma_W^{-1/2}\Sigma_T\Sigma_W^{-1/2} = U \operatorname{diag}(\gamma_1, \dots, \gamma_d) U^\top$, and let $\xi = U^\top \Sigma_W^{-1/2}(z - \bar{\mu})$ denote the whitened eigen-coordinates.
+\begin{proposition}[Exact Open-World SNR Ordering and Cross-Kernel Identity]
+\label{prop:audited_spectral}
+Under assumptions \textbf{(A1)--(A2)} and an isotropic-in-eigenbasis Gaussian class-mean prior $\tilde{\mu}_c \sim \mathcal{N}(0, \operatorname{diag}(\tau_1^2, \dots, \tau_d^2))$ with $\tau_j^2 = \max(\gamma_j - 1, 0)$:
+\begin{enumerate}
+  \item \textbf{Open-World SNR Ordering:} Every generalized eigenvalue satisfies $\gamma_j = 1 + u_j^\top \Sigma_W^{-1/2}\Sigma_B^{\mathrm{all}}\Sigma_W^{-1/2} u_j \ge 1$. Directions with $\gamma_j = 1$ have zero between-class variance across both Known and unseen Novel classes.
+  \item \textbf{Posterior Mean vs.\ Square-Root Feature Map (Corrected):} The Bayes MMSE posterior mean of the latent class centroid given a single whitened observation $\xi$ is
+  \begin{equation}
+    \hat{\mu}_{\mathrm{MMSE}}(\xi) = \mathbb{E}[\tilde{\mu}_c \mid \xi] = A \xi,
+    \qquad A := \operatorname{diag}(a_1, \dots, a_d), \quad a_j := \max\!\left(0, 1 - \frac{1}{\gamma_j}\right).
+  \end{equation}
+  Applying the square-root feature map $g_{\mathrm{Wiener}}(\gamma_j) = \sqrt{a_j}$ yields transformed features $\phi(\xi) = A^{1/2}\xi$, whose Euclidean inner product is
+  \begin{equation}
+    \langle \phi(\xi^{(1)}), \phi(\xi^{(2)}) \rangle = (\xi^{(1)})^\top A \, \xi^{(2)} = \langle \xi^{(1)}, \, \hat{\mu}_{\mathrm{MMSE}}(\xi^{(2)}) \rangle,
+  \end{equation}
+  which equals the \emph{cross-inner product} between one whitened observation and the other's MMSE posterior mean (matching the bilinear cross-term of the Gaussian PLDA log-likelihood ratio~\citep{ioffe2006probabilistic} up to a quadratic norm term)—and is \textbf{strictly distinct} from the inner product of two posterior means $\langle \hat{\mu}_{\mathrm{MMSE}}(\xi^{(1)}), \hat{\mu}_{\mathrm{MMSE}}(\xi^{(2)}) \rangle = (\xi^{(1)})^\top A^2 \xi^{(2)}$.
+\end{enumerate}
+\end{proposition}
+
+\paragraph{Explicit Separation of Empirical Heuristics (Not Derived from Proposition~\ref{prop:audited_spectral}).}
+\begin{itemize}
+  \item \textbf{Dual-Pow exponent ($\beta = 0.2$):} The damping factor $\gamma_j^{-\beta}$ is an \emph{empirical heuristic} motivated by tempering head-dominated eigenvalues under long-tailed $\pi_c$; it is not Bayes-optimal under (A1)--(A2) and must be justified strictly by paired ablation against $\beta = 0$ (Wiener) and Within-Only ($\Sigma_W^{-1/2}$).
+  \item \textbf{Low-shot covariance estimation:} Standard matrix concentration gives asymptotic error scaling $\|\hat{\Sigma}_W - \Sigma_W\|_{\mathrm{op}} = \mathcal{O}(\|\Sigma_W\|_{\mathrm{op}}\sqrt{d/N_{\mathrm{eff}}})$, which qualitatively explains why extreme low-shot Known tails degrade $\hat{\Sigma}_W$, but does \emph{not} derive an exact per-class sample threshold (e.g., $n_k = 5$); any practical threshold is purely empirical.
+\end{itemize}

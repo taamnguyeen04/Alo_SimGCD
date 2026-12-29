@@ -1,0 +1,41 @@
+[SPLIT] Aircraft LT split_dir=data_uq_idxs_bacon/aircraft_ssb_k50_imb10
+[START] closer_simgcd_air_s0_200ep | aircraft imb=10 (C=100, K=50) | D_L_tr=645 D_L_val=0 D_U=1948 Test=3333 | seed=0 ep=200 | srd=2.0(dual_pow,a=0.35,R=10,tau=0.15/0.1,adapt=False,val=0.0) | milestones=[30, 60, 100, 200]
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+[backbone] dinov2_vitb14 offline: repo=/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main weights=/bacon-storage/torch-cache/hub/checkpoints/dinov2_vitb14_pretrain.pth
+/usr/local/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[CloSeR] Training Stage-1 Closed-Set Teacher on D_L (645 imgs, K=50, ep=20)...
+  [CloSeR Stage-1 Teacher] ep 01/20 | loss=3.054 | D_L acc=31.3%
+  [CloSeR Stage-1 Teacher] ep 20/20 | loss=0.257 | D_L acc=95.5%
+  ep 001/200 | loss=10.113 (cls=3.111 clu=3.764 srd=1.118) | 28.3s | peakVRAM=4373MB
+  ep 005/200 | loss=6.496 (cls=1.156 clu=2.230 srd=0.429) | 23.8s | peakVRAM=4373MB
+  ep 010/200 | loss=5.625 (cls=0.772 clu=1.784 srd=0.299) | 23.6s | peakVRAM=4373MB
+  ep 020/200 | loss=5.011 (cls=0.486 clu=1.422 srd=0.218) | 23.6s | peakVRAM=4373MB
+  ep 030/200 | loss=4.773 (cls=0.367 clu=1.241 srd=0.197) | 23.5s | peakVRAM=4373MB
+  [MILESTONE ep=030] HEAD=45.23 | TE RAW+KM=44.20±0.1(uF=30.1) PLDA+CW=49.78±0.3 Hyb50+CW=48.53 | Orc=59.3 10NN=58.5 | DU P+CW=44.7/56.6 H50+CW=45.7/57.1
+  ep 040/200 | loss=4.617 (cls=0.310 clu=1.154 srd=0.170) | 23.1s | peakVRAM=4373MB
+  ep 050/200 | loss=4.599 (cls=0.305 clu=1.134 srd=0.162) | 23.3s | peakVRAM=4373MB
+  ep 060/200 | loss=4.533 (cls=0.285 clu=1.085 srd=0.156) | 25.6s | peakVRAM=4373MB
+  [MILESTONE ep=060] HEAD=44.81 | TE RAW+KM=44.16±0.8(uF=34.4) PLDA+CW=51.70±0.2 Hyb50+CW=51.51 | Orc=59.0 10NN=58.2 | DU P+CW=46.8/59.1 H50+CW=45.9/57.5
+  ep 070/200 | loss=4.496 (cls=0.270 clu=1.076 srd=0.147) | 23.7s | peakVRAM=4373MB
+  ep 080/200 | loss=4.509 (cls=0.280 clu=1.067 srd=0.142) | 23.6s | peakVRAM=4373MB
+  ep 090/200 | loss=4.439 (cls=0.257 clu=1.038 srd=0.137) | 24.1s | peakVRAM=4373MB
+  ep 100/200 | loss=4.455 (cls=0.252 clu=1.039 srd=0.133) | 23.4s | peakVRAM=4373MB
+  [MILESTONE ep=100] HEAD=43.41 | TE RAW+KM=43.03±1.0(uF=35.2) PLDA+CW=50.95±0.1 Hyb50+CW=50.48 | Orc=57.7 10NN=56.6 | DU P+CW=46.0/56.3 H50+CW=46.3/57.1
+  ep 110/200 | loss=4.409 (cls=0.263 clu=0.996 srd=0.125) | 23.7s | peakVRAM=4373MB
+  ep 120/200 | loss=4.401 (cls=0.240 clu=1.018 srd=0.124) | 23.5s | peakVRAM=4373MB
+  ep 130/200 | loss=4.376 (cls=0.227 clu=0.988 srd=0.121) | 23.4s | peakVRAM=4373MB
+  ep 140/200 | loss=4.398 (cls=0.238 clu=1.012 srd=0.123) | 23.6s | peakVRAM=4373MB
+  ep 150/200 | loss=4.345 (cls=0.224 clu=0.974 srd=0.118) | 23.1s | peakVRAM=4373MB
+  ep 160/200 | loss=4.319 (cls=0.235 clu=0.938 srd=0.118) | 23.2s | peakVRAM=4373MB
+  ep 170/200 | loss=4.359 (cls=0.236 clu=0.983 srd=0.116) | 22.9s | peakVRAM=4373MB
+  ep 180/200 | loss=4.367 (cls=0.238 clu=0.981 srd=0.115) | 23.6s | peakVRAM=4373MB
+  ep 190/200 | loss=4.316 (cls=0.230 clu=0.932 srd=0.117) | 23.0s | peakVRAM=4373MB
+  ep 200/200 | loss=4.338 (cls=0.235 clu=0.957 srd=0.113) | 23.0s | peakVRAM=4373MB
+  [MILESTONE ep=200] HEAD=42.88 | TE RAW+KM=41.93±0.7(uF=31.3) PLDA+CW=52.08±0.6 Hyb50+CW=51.48 | Orc=57.1 10NN=55.6 | DU P+CW=46.9/57.1 H50+CW=46.9/56.6
+[DONE] closer_simgcd_air_s0_200ep saved to /bacon-storage/outputs/ijcai_step23/closer_simgcd_air_s0_200ep in 4912.6s

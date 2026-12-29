@@ -1,0 +1,27 @@
+[SPLIT] Aircraft LT split_dir=data_uq_idxs_bacon/aircraft_ssb_k50_imb10
+[START BACON] bacon_v2_air_s2_100ep_plain | aircraft imb=10 (C=100, K=50) | D_L=645 D_U=1948 Test=3333 | seed=2 ep=100 | bacon(p=1.1,memax=1.0,cl_wu=1,a_k=0.8,a_u=0.5,wd=5e-05,freq=kmeans/ema=0.5,ema_t=False) | srd=0.0(wiener,a=1.0,R=0,tau=0.15/0.1,adapt=False) | bia=0.0 | milestones=[30, 60, 100]
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+[backbone] dinov2_vitb14 offline: repo=/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main weights=/bacon-storage/torch-cache/hub/checkpoints/dinov2_vitb14_pretrain.pth
+/usr/local/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+  ep 001/100 | loss=7.302 (ce=2.735 cl=4.567 srd=0.000) | 25.6s | peakVRAM=3929MB
+  ep 005/100 | loss=5.393 (ce=1.155 cl=4.239 srd=0.000) | 24.7s | peakVRAM=3931MB
+  ep 010/100 | loss=4.830 (ce=0.778 cl=4.052 srd=0.000) | 25.2s | peakVRAM=3931MB
+  ep 020/100 | loss=4.307 (ce=0.530 cl=3.777 srd=0.000) | 24.2s | peakVRAM=3933MB
+  ep 030/100 | loss=4.154 (ce=0.460 cl=3.694 srd=0.000) | 24.7s | peakVRAM=3933MB
+  [MILESTONE ep=030] HEAD=42.26 | TE RAW+KM=43.85(uF=34.5) RAW+CW=41.22 PLDA+CW=49.18 H50+CW=48.00 | Orc=57.9 10NN=57.6 | DU R_CW=38.9 P_CW=44.4
+  ep 040/100 | loss=3.992 (ce=0.392 cl=3.600 srd=0.000) | 24.4s | peakVRAM=3933MB
+  ep 050/100 | loss=3.979 (ce=0.388 cl=3.591 srd=0.000) | 24.1s | peakVRAM=3933MB
+  ep 060/100 | loss=3.911 (ce=0.357 cl=3.554 srd=0.000) | 24.3s | peakVRAM=3933MB
+  [MILESTONE ep=060] HEAD=45.56 | TE RAW+KM=46.25(uF=38.3) RAW+CW=43.70 PLDA+CW=51.88 H50+CW=49.43 | Orc=63.9 10NN=62.8 | DU R_CW=42.3 P_CW=47.9
+  ep 070/100 | loss=3.920 (ce=0.367 cl=3.553 srd=0.000) | 24.3s | peakVRAM=3933MB
+  ep 080/100 | loss=3.890 (ce=0.346 cl=3.544 srd=0.000) | 24.4s | peakVRAM=3933MB
+  ep 090/100 | loss=3.853 (ce=0.325 cl=3.527 srd=0.000) | 24.1s | peakVRAM=3933MB
+  ep 100/100 | loss=3.859 (ce=0.327 cl=3.532 srd=0.000) | 24.3s | peakVRAM=3933MB
+  [MILESTONE ep=100] HEAD=45.72 | TE RAW+KM=46.12(uF=37.0) RAW+CW=43.13 PLDA+CW=51.86 H50+CW=50.65 | Orc=64.9 10NN=63.1 | DU R_CW=43.3 P_CW=48.0
+[DONE] bacon_v2_air_s2_100ep_plain saved to /bacon-storage/outputs/bacon_v2_modal/bacon_v2_air_s2_100ep_plain in 2784.3s

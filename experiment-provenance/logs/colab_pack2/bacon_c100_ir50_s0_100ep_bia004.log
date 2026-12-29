@@ -1,0 +1,26 @@
+[START BACON] bacon_c100_ir50_s0_100ep_bia004 | cifar100 imb=50 (C=100, K=80) | D_L=4418 D_U=6931 Test=10000 | seed=0 ep=100 | srd=0.0(wiener,a=0.7,R=0,tau=0.15/0.1,adapt=False) | milestones=[30, 60, 100]
+Using cache found in /root/.cache/torch/hub/facebookresearch_dinov2_main
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+/usr/local/lib/python3.13/dist-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+  ep 001/100 | loss=5.302 (ce=1.477 cl=3.825 srd=0.000) | 72.0s | peakVRAM=3947MB
+  ep 005/100 | loss=4.267 (ce=0.786 cl=3.480 srd=0.000) | 70.6s | peakVRAM=3949MB
+  ep 010/100 | loss=4.118 (ce=0.699 cl=3.419 srd=0.000) | 73.5s | peakVRAM=3949MB
+  ep 020/100 | loss=3.959 (ce=0.569 cl=3.390 srd=0.000) | 63.4s | peakVRAM=3951MB
+  ep 030/100 | loss=3.906 (ce=0.520 cl=3.386 srd=0.000) | 81.7s | peakVRAM=3952MB
+  [MILESTONE ep=030] HEAD=65.39 | TE RAW+KM=71.63(uF=55.2) RAW+CW=76.22 PLDA+CW=76.85 H50+CW=75.20 | Orc=83.0 10NN=83.0 | DU R_CW=64.1 P_CW=66.1
+  ep 040/100 | loss=4.189 (ce=0.511 cl=3.678 srd=0.000) | 97.2s | peakVRAM=3952MB
+  ep 050/100 | loss=4.106 (ce=0.489 cl=3.617 srd=0.000) | 94.9s | peakVRAM=3952MB
+  ep 060/100 | loss=4.198 (ce=0.504 cl=3.694 srd=0.000) | 29.8s | peakVRAM=3952MB
+  [MILESTONE ep=060] HEAD=65.25 | TE RAW+KM=72.99(uF=58.3) RAW+CW=77.35 PLDA+CW=77.19 H50+CW=77.55 | Orc=84.3 10NN=84.7 | DU R_CW=60.5 P_CW=62.9
+  ep 070/100 | loss=4.207 (ce=0.501 cl=3.706 srd=0.000) | 27.7s | peakVRAM=3952MB
+  ep 080/100 | loss=4.126 (ce=0.488 cl=3.637 srd=0.000) | 27.4s | peakVRAM=3952MB
+  ep 090/100 | loss=4.172 (ce=0.488 cl=3.684 srd=0.000) | 28.2s | peakVRAM=3952MB
+  ep 100/100 | loss=4.162 (ce=0.489 cl=3.673 srd=0.000) | 27.8s | peakVRAM=3952MB
+  [MILESTONE ep=100] HEAD=64.47 | TE RAW+KM=74.67(uF=61.7) RAW+CW=74.91 PLDA+CW=76.51 H50+CW=75.40 | Orc=84.3 10NN=84.8 | DU R_CW=59.2 P_CW=61.0
+[DONE] bacon_c100_ir50_s0_100ep_bia004 saved to /content/sowf_out/bacon_c100_ir50_s0_100ep_bia004 in 6349.0s

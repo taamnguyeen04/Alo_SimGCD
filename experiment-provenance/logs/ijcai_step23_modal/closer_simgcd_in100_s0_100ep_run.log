@@ -1,0 +1,30 @@
+[START] closer_simgcd_in100_s0_100ep | imagenet_100 imb=None (C=100, K=50) | D_L_tr=3166 D_L_val=0 D_U=9039 Test=5000 | seed=0 ep=100 | srd=2.0(dual_pow,a=0.35,R=10,tau=0.15/0.1,adapt=False,val=0.0) | milestones=[25, 50, 100]
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+[backbone] dinov2_vitb14 offline: repo=/bacon-storage/torch-cache/hub/facebookresearch_dinov2_main weights=/bacon-storage/torch-cache/hub/checkpoints/dinov2_vitb14_pretrain.pth
+/usr/local/lib/python3.10/site-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[CloSeR] Training Stage-1 Closed-Set Teacher on D_L (3166 imgs, K=50, ep=20)...
+  [CloSeR Stage-1 Teacher] ep 01/20 | loss=0.223 | D_L acc=94.4%
+  [CloSeR Stage-1 Teacher] ep 20/20 | loss=0.001 | D_L acc=100.0%
+  ep 001/100 | loss=5.971 (cls=0.706 clu=2.085 srd=0.371) | 66.5s | peakVRAM=4373MB
+  ep 005/100 | loss=4.740 (cls=0.370 clu=1.374 srd=0.120) | 64.3s | peakVRAM=4373MB
+  ep 010/100 | loss=4.625 (cls=0.344 clu=1.275 srd=0.096) | 63.8s | peakVRAM=4373MB
+  ep 020/100 | loss=4.522 (cls=0.315 clu=1.168 srd=0.081) | 63.5s | peakVRAM=4373MB
+  ep 025/100 | loss=4.435 (cls=0.280 clu=1.088 srd=0.080) | 63.5s | peakVRAM=4373MB
+  [MILESTONE ep=025] HEAD=61.78 | TE RAW+KM=75.22±1.7(uF=56.4) PLDA+CW=80.78±0.2 Hyb50+CW=80.96 | Orc=85.1 10NN=87.3 | DU P+CW=71.9/74.0 H50+CW=75.2/79.6
+  ep 030/100 | loss=4.400 (cls=0.267 clu=1.046 srd=0.077) | 63.4s | peakVRAM=4373MB
+  ep 040/100 | loss=4.352 (cls=0.250 clu=1.008 srd=0.075) | 63.8s | peakVRAM=4373MB
+  ep 050/100 | loss=4.331 (cls=0.238 clu=0.994 srd=0.072) | 63.4s | peakVRAM=4373MB
+  [MILESTONE ep=050] HEAD=62.42 | TE RAW+KM=75.17±0.4(uF=56.1) PLDA+CW=80.80±0.1 Hyb50+CW=81.51 | Orc=84.3 10NN=87.1 | DU P+CW=70.2/75.0 H50+CW=72.3/78.0
+  ep 060/100 | loss=4.318 (cls=0.230 clu=0.974 srd=0.070) | 65.3s | peakVRAM=4373MB
+  ep 070/100 | loss=4.324 (cls=0.236 clu=0.969 srd=0.067) | 63.8s | peakVRAM=4373MB
+  ep 080/100 | loss=4.298 (cls=0.224 clu=0.957 srd=0.067) | 64.6s | peakVRAM=4373MB
+  ep 090/100 | loss=4.319 (cls=0.230 clu=0.963 srd=0.066) | 63.8s | peakVRAM=4373MB
+  ep 100/100 | loss=4.307 (cls=0.226 clu=0.958 srd=0.066) | 64.6s | peakVRAM=4373MB
+  [MILESTONE ep=100] HEAD=61.24 | TE RAW+KM=73.58±1.0(uF=54.3) PLDA+CW=80.25±0.2 Hyb50+CW=81.69 | Orc=84.3 10NN=87.1 | DU P+CW=69.2/75.1 H50+CW=73.2/79.7
+[DONE] closer_simgcd_in100_s0_100ep saved to /bacon-storage/outputs/ijcai_step23/closer_simgcd_in100_s0_100ep in 6568.0s

@@ -1,0 +1,27 @@
+[START SELEX] selex_c100_ir100_s0_100ep_swgcd_t0d | cifar100 imb=100 (C=100, K=80) | D_L=3788 D_U=5966 Test=10000 | seed=0 ep=100 | srd=2.0(dual_pow,a=1.0,R=0,tau=0.15/0.1,adapt=True) | milestones=[30, 60, 100]
+Using cache found in /root/.cache/torch/hub/facebookresearch_dinov2_main
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+/usr/local/lib/python3.13/dist-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+[SELEX SOWF ep0] mode=dual_pow rho_w=0.126 eff_w=1.529 eff_tau_t=0.100
+  ep 001/100 | loss=4.270 (con=5.106 sup=3.145 srd=0.262) | 51.2s | peakVRAM=4579MB
+  ep 005/100 | loss=3.894 (con=5.065 sup=2.287 srd=0.132) | 49.0s | peakVRAM=4579MB
+  ep 010/100 | loss=3.800 (con=5.034 sup=2.127 srd=0.102) | 49.6s | peakVRAM=4579MB
+  ep 020/100 | loss=3.855 (con=5.043 sup=2.577 srd=0.083) | 49.1s | peakVRAM=4579MB
+  ep 030/100 | loss=3.892 (con=5.042 sup=2.870 srd=0.073) | 49.7s | peakVRAM=4579MB
+  [MILESTONE ep=030] TE RAW+KM=77.00(uF=68.6) RAW+CW=78.74 PLDA+CW=79.15 H50+CW=79.24 | Orc=86.1 10NN=86.2 | DU R_CW=65.7 P_CW=68.2
+  ep 040/100 | loss=3.881 (con=5.042 sup=2.855 srd=0.068) | 47.6s | peakVRAM=4579MB
+  ep 050/100 | loss=3.863 (con=5.042 sup=2.791 srd=0.064) | 41.3s | peakVRAM=4579MB
+  ep 060/100 | loss=3.860 (con=5.041 sup=2.817 srd=0.059) | 45.6s | peakVRAM=4579MB
+  [MILESTONE ep=060] TE RAW+KM=76.47(uF=73.8) RAW+CW=79.59 PLDA+CW=79.29 H50+CW=80.50 | Orc=86.6 10NN=86.3 | DU R_CW=66.6 P_CW=67.4
+  ep 070/100 | loss=3.857 (con=5.040 sup=2.823 srd=0.057) | 46.0s | peakVRAM=4579MB
+  ep 080/100 | loss=3.859 (con=5.040 sup=2.846 srd=0.056) | 46.9s | peakVRAM=4579MB
+  ep 090/100 | loss=3.863 (con=5.040 sup=2.872 srd=0.055) | 47.1s | peakVRAM=4579MB
+  ep 100/100 | loss=3.873 (con=5.040 sup=2.938 srd=0.054) | 38.0s | peakVRAM=4579MB
+  [MILESTONE ep=100] TE RAW+KM=74.88(uF=74.6) RAW+CW=79.12 PLDA+CW=80.27 H50+CW=79.48 | Orc=86.8 10NN=86.2 | DU R_CW=66.0 P_CW=69.6
+[DONE] selex_c100_ir100_s0_100ep_swgcd_t0d saved to /content/sowf_out/selex_c100_ir100_s0_100ep_swgcd_t0d in 5080.3s

@@ -1,0 +1,27 @@
+[SPLIT] Aircraft LT split_dir=data_uq_idxs_bacon/aircraft_ssb_k50_imb10
+[START BACON] bacon_air_s2_100ep_plain | aircraft imb=10 (C=100, K=50) | D_L=645 D_U=1948 Test=3333 | seed=2 ep=100 | srd=0.0(wiener,a=0.7,R=0,tau=0.15/0.1,adapt=False) | milestones=[30, 60, 100]
+Using cache found in /root/.cache/torch/hub/facebookresearch_dinov2_main
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/swiglu_ffn.py:51: UserWarning: xFormers is not available (SwiGLU)
+  warnings.warn("xFormers is not available (SwiGLU)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/attention.py:33: UserWarning: xFormers is not available (Attention)
+  warnings.warn("xFormers is not available (Attention)")
+/root/.cache/torch/hub/facebookresearch_dinov2_main/dinov2/layers/block.py:40: UserWarning: xFormers is not available (Block)
+  warnings.warn("xFormers is not available (Block)")
+/usr/local/lib/python3.13/dist-packages/torch/nn/utils/weight_norm.py:145: FutureWarning: `torch.nn.utils.weight_norm` is deprecated in favor of `torch.nn.utils.parametrizations.weight_norm`.
+  WeightNorm.apply(module, name, dim)
+  ep 001/100 | loss=7.734 (ce=3.313 cl=4.421 srd=0.000) | 57.3s | peakVRAM=3944MB
+  ep 005/100 | loss=5.584 (ce=1.565 cl=4.018 srd=0.000) | 58.2s | peakVRAM=3945MB
+  ep 010/100 | loss=4.938 (ce=1.108 cl=3.829 srd=0.000) | 56.7s | peakVRAM=3946MB
+  ep 020/100 | loss=4.389 (ce=0.771 cl=3.618 srd=0.000) | 54.7s | peakVRAM=3947MB
+  ep 030/100 | loss=4.187 (ce=0.664 cl=3.522 srd=0.000) | 52.2s | peakVRAM=3947MB
+  [MILESTONE ep=030] HEAD=45.58 | TE RAW+KM=41.14(uF=33.8) RAW+CW=39.24 PLDA+CW=46.23 H50+CW=45.73 | Orc=55.8 10NN=55.0 | DU R_CW=38.0 P_CW=41.2
+  ep 040/100 | loss=4.362 (ce=0.626 cl=3.736 srd=0.000) | 55.8s | peakVRAM=3948MB
+  ep 050/100 | loss=4.329 (ce=0.598 cl=3.732 srd=0.000) | 54.1s | peakVRAM=3948MB
+  ep 060/100 | loss=4.210 (ce=0.558 cl=3.652 srd=0.000) | 61.6s | peakVRAM=3948MB
+  [MILESTONE ep=060] HEAD=46.08 | TE RAW+KM=43.95(uF=32.4) RAW+CW=42.50 PLDA+CW=51.00 H50+CW=49.65 | Orc=61.5 10NN=58.4 | DU R_CW=42.4 P_CW=45.6
+  ep 070/100 | loss=4.139 (ce=0.531 cl=3.608 srd=0.000) | 55.6s | peakVRAM=3949MB
+  ep 080/100 | loss=4.155 (ce=0.529 cl=3.626 srd=0.000) | 54.0s | peakVRAM=3949MB
+  ep 090/100 | loss=4.151 (ce=0.498 cl=3.652 srd=0.000) | 59.1s | peakVRAM=3949MB
+  ep 100/100 | loss=4.170 (ce=0.533 cl=3.637 srd=0.000) | 58.7s | peakVRAM=3949MB
+  [MILESTONE ep=100] HEAD=44.94 | TE RAW+KM=44.93(uF=33.3) RAW+CW=42.78 PLDA+CW=50.37 H50+CW=48.02 | Orc=61.8 10NN=59.3 | DU R_CW=41.9 P_CW=46.2
+[DONE] bacon_air_s2_100ep_plain saved to /content/sowf_out/bacon_air_s2_100ep_plain in 6089.0s

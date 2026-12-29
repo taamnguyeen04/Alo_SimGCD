@@ -1,0 +1,24 @@
+item,count,note
+modal_pulled_e4_summary_jsons,34,"Aircraft (16) + C100-IR50 (18, incl. s1/s2 lr02) = 34 Modal E4 runs"
+a5_e4_36runs_old_new_exact.csv,34,Updated after tam12 lr02 s1/s2 pull -> 34 rows (was 32 before s1/s2 finished!)
+kaggle_in100_e4_runs,2,e4_in100_simgcd_shuffled_known & e4_in100_simgcd_within_only
+a5_all_e4_mmf_combined_unique_runs,30,Combined Modal + Kaggle MMF table unique run_names
+e4_npzs_pulled_for_4way,10,10 checkpoints x 2 decoders = 20 rows in a5_e4_4way_and_perclass.csv
+proto_check::e4_air_simgcd_dual_pow::Raw+KM,1,All=55.56 Old=61.51 New=49.62 uF=38.75 | N2K=23.2 N2N=27.1 ARI_new=53.4
+proto_check::e4_air_simgcd_dual_pow::Raw+AW,1,All=54.90 Old=56.27 New=53.53 uF=43.68 | N2K=17.1 N2N=29.4 ARI_new=53.5
+proto_check::e4_air_simgcd_dual_pow::Raw+CW,1,All=54.24 Old=51.95 New=56.54 uF=52.77 | N2K=16.8 N2N=26.7 ARI_new=55.2
+proto_check::e4_air_simgcd_dual_pow::Wiener_b0+KM,1,All=54.74 Old=59.25 New=50.23 uF=48.59 | N2K=24.7 N2N=25.0 ARI_new=52.7
+proto_check::e4_air_simgcd_dual_pow::Wiener_b0+AW,1,All=58.44 Old=64.47 New=52.42 uF=44.42 | N2K=21.7 N2N=25.6 ARI_new=57.9
+proto_check::e4_air_simgcd_dual_pow::Wiener_b0+CW,1,All=56.79 Old=62.52 New=51.06 uF=43.67 | N2K=21.6 N2N=27.1 ARI_new=56.5
+proto_check::e4_air_simgcd_dual_pow::DualPow_b02+KM,1,All=56.70 Old=59.52 New=53.88 uF=42.44 | N2K=22.4 N2N=23.7 ARI_new=54.5
+proto_check::e4_air_simgcd_dual_pow::DualPow_b02+AW,1,All=58.80 Old=60.34 New=57.26 uF=54.29 | N2K=17.5 N2N=25.2 ARI_new=56.4
+proto_check::e4_air_simgcd_dual_pow::DualPow_b02+CW,1,All=58.80 Old=59.53 New=58.07 uF=51.83 | N2K=18.0 N2N=23.9 ARI_new=55.8
+proto_check::e4_c100ir50_bacon_dual_pow::Raw+KM,1,All=77.37 Old=78.53 New=72.75 uF=73.17 | N2K=25.2 N2N=2.1 ARI_new=79.8
+proto_check::e4_c100ir50_bacon_dual_pow::Raw+AW,1,All=78.83 Old=78.39 New=80.60 uF=85.17 | N2K=16.0 N2N=3.4 ARI_new=76.4
+proto_check::e4_c100ir50_bacon_dual_pow::Raw+CW,1,All=78.65 Old=78.86 New=77.80 uF=82.67 | N2K=18.9 N2N=3.3 ARI_new=73.2
+proto_check::e4_c100ir50_bacon_dual_pow::Wiener_b0+KM,1,All=79.21 Old=80.79 New=72.90 uF=64.17 | N2K=25.2 N2N=1.9 ARI_new=80.1
+proto_check::e4_c100ir50_bacon_dual_pow::Wiener_b0+AW,1,All=79.93 Old=80.62 New=77.15 uF=72.33 | N2K=18.9 N2N=4.0 ARI_new=78.3
+proto_check::e4_c100ir50_bacon_dual_pow::Wiener_b0+CW,1,All=80.04 Old=81.12 New=75.70 uF=72.33 | N2K=20.3 N2N=4.0 ARI_new=78.3
+proto_check::e4_c100ir50_bacon_dual_pow::DualPow_b02+KM,1,All=75.73 Old=78.00 New=66.65 uF=64.83 | N2K=30.8 N2N=2.6 ARI_new=79.0
+proto_check::e4_c100ir50_bacon_dual_pow::DualPow_b02+AW,1,All=80.70 Old=80.29 New=82.35 uF=82.00 | N2K=15.8 N2N=1.9 ARI_new=77.3
+proto_check::e4_c100ir50_bacon_dual_pow::DualPow_b02+CW,1,All=78.69 Old=79.22 New=76.55 uF=82.33 | N2K=21.6 N2N=1.8 ARI_new=67.0
